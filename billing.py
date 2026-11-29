@@ -174,7 +174,8 @@ def register_billing(app, db, User, Payment, now, ReconNote=None, csrf=None):
         allowed = {'upgrade', 'logout', 'login', 'forgot_password', 'test_mode', 'simulate_payment',
                    'jazzcash_pay', 'jazzcash_return', 'jazzcash_ipn', 'jazzcash_wait', 'jazzcash_state',
                    'static', 'sw', 'switch_language',
-                   'terms', 'privacy', 'refunds', 'contact'}
+                   'terms', 'privacy', 'refunds', 'contact',
+                   'verify_phone', 'verify_state', 'whatsapp_webhook', 'whatsapp_webhook_check'}
         if g.is_admin:
             allowed.update({'admin_home', 'admin_payments', 'review_payment', 'admin_recon'})
         if g.user:
@@ -614,6 +615,10 @@ def register_billing(app, db, User, Payment, now, ReconNote=None, csrf=None):
                 if 'billing_day' not in cols:
                     column_type = User.__table__.c.billing_day.type.compile(dialect=db.engine.dialect)
                     conn.execute(text(f'ALTER TABLE "user" ADD COLUMN billing_day {column_type}'))
+                for name in ('phone_verified_at', 'verify_code'):
+                    if name not in cols:
+                        column_type = User.__table__.c[name].type.compile(dialect=db.engine.dialect)
+                        conn.execute(text(f'ALTER TABLE "user" ADD COLUMN {name} {column_type}'))
                 if 'trade' not in cols:
                     column_type = User.__table__.c.trade.type.compile(dialect=db.engine.dialect)
                     conn.execute(text(f'ALTER TABLE "user" ADD COLUMN trade {column_type}'))

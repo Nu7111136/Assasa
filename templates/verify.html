@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% block content %}
+<section class="verify" data-verify-state="{{ url_for('verify_state') }}" data-verify-done="{{ url_for('dashboard') }}">
+<h1 class="hero-title">{{ v.title }}</h1>
+<p class="lead">{{ v.lead.format(phone=phone) }}</p>
+<ol class="verify-steps">
+<li>{{ v.step1 }}</li>
+<li>{{ v.step2 }}</li>
+<li>{{ v.step3 }}</li>
+</ol>
+<a class="button-link verify-wa" href="{{ link }}" target="_blank" rel="noopener">{{ v.button }}</a>
+<p class="verify-msg" lang="en" dir="ltr"><code>{{ message }}</code></p>
+<p class="verify-wait" role="status"><span class="jc-spinner verify-spin" aria-hidden="true"></span>{{ v.waiting }}</p>
+<p class="hint">{{ v.wrong_phone.format(phone=phone) }}</p>
+<a class="button-link btn-quiet" href="{{ url_for('inventory') }}">{{ v.skip }}</a>
+</section>
+{% endblock %}

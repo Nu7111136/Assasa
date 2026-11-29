@@ -282,3 +282,76 @@ def test_umair_scenario(client):
     assert money('−3,000') in page(client, lg) and label() == 'Payable'
     add(client, lg, 'plus', '6000', note='I gave back')
     assert money('+3,000') in page(client, lg) and label() == 'Receivable'
+
+
+WEBM = b'\x1a\x45\xdf\xa3' + b'\x00' * 2000  # starts like a real WebM recording
+
+
+def add_voice(client, lg, data, kind='plus', amount='300', note='', secs='7', name='voice-note.webm'):
+    from io import BytesIO
+    return client.post('/ledger/add', content_type='multipart/form-data', data=dict(
+        lg=str(lg), kind=kind, amount=amount, note=note, voice_secs=secs,
+        voice=(BytesIO(data), name), csrf_token=token(client, '/ledger')))
+
+
+def test_voice_note_saved_and_played_back(client, app):
+    from main import LedgerVoice
+    signup(client)
+    lg = new_ledger(client, 'Umair')
+    assert add_voice(client, lg, WEBM, note='').status_code == 302
+    add(client, lg, 'minus', '50', note='typed only')
+    html = page(client, lg)
+    assert html.count('class="led-voice"') == 1  # only the voice entry gets a player
+    src = re.search(r'class="led-voice" controls preload="none" src="([^"]+)"', html).group(1)
+    r = client.get(src)
+    assert r.status_code == 200 and r.mimetype == 'audio/webm' and r.data == WEBM
+    part = client.get(src, headers={'Range': 'bytes=0-3'})
+    assert part.status_code == 206 and part.data == WEBM[:4]  # Safari needs byte ranges
+    with app.app_context():
+        assert LedgerVoice.query.one().secs == 7
+    assert 'enctype="multipart/form-data"' in html and 'data-voice' in html
+    text = unquote(client.post('/ledger/whatsapp', data=dict(lg=lg, phone='03001112223', scope='all',
+                                                             csrf_token=token(client, '/ledger'))).location.split('text=', 1)[1])
+    assert '+300  🎤' in text and 'typed only' in text
+
+
+def test_voice_note_is_private(client):
+    signup(client)
+    lg = new_ledger(client, 'Umair')
+    add_voice(client, lg, WEBM)
+    src = re.search(r'src="(/ledger/voice/\d+)"', page(client, lg)).group(1)
+    client.post('/logout', data={'csrf_token': token(client, '/dashboard')})
+    assert client.get(src).status_code == 404  # logged out
+    signup(client, phone='03007654321')
+    assert client.get(src).status_code == 404  # another shop
+
+
+def test_bad_or_huge_voice_rejected_and_other_forms_stay_small(client, app):
+    signup(client)
+    lg = new_ledger(client, 'Umair')
+    png = add_voice(client, lg, b'\x89PNG\r\n\x1a\n' + b'0' * 100, name='x.webm')
+    assert png.status_code == 302 and 'could not be saved' in client.get(png.location).text
+    assert add_voice(client, lg, WEBM[:4] + b'0' * 700_000).status_code == 302  # over 700 KB: refused politely
+    assert add_voice(client, lg, WEBM[:4] + b'0' * 1_000_000).status_code == 413  # far too big: refused at the door
+    with app.app_context():
+        assert LedgerEntry.query.count() == 0
+    big = client.post('/ledger/new', data=dict(name='x' * 20_000, csrf_token=token(client, '/ledger')))
+    assert big.status_code == 413  # the 16 KB limit still applies everywhere else
+
+
+def test_removing_entry_or_ledger_deletes_voice(client, app):
+    from main import LedgerVoice
+    signup(client)
+    a = new_ledger(client, 'Umair')
+    b = new_ledger(client, 'Nouman')
+    add_voice(client, a, WEBM)
+    add_voice(client, b, WEBM)
+    eid = int(re.search(r'/ledger/entry/(\d+)/remove', page(client, a)).group(1))
+    client.post(f'/ledger/entry/{eid}/remove', data={'csrf_token': token(client, '/ledger')})
+    client.post(f'/ledger/{b}/delete', data={'csrf_token': token(client, '/ledger')})
+    with app.app_context():
+        assert LedgerVoice.query.count() == 0
+
+
+def test_csp_allows_recorded_audio(client):
+    assert "media-src 'self' blob:" in client.get('/login').headers['Content-Security-Policy']

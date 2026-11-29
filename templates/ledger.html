@@ -53,7 +53,7 @@
 </section>
 
 {% if not full %}
-<form method="post" action="{{ url_for('ledger_add') }}" class="led-add">
+<form method="post" action="{{ url_for('ledger_add') }}" class="led-add" enctype="multipart/form-data">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <input type="hidden" name="lg" value="{{ book.id }}">
 <h2>{{ led.add }} · {{ book.name }}</h2>
@@ -68,6 +68,15 @@
 <label class="led-field">{{ led.note }}
 <input name="note" maxlength="80" autocomplete="off" placeholder="{{ led.note_ph }}"{{ ur_input|safe }}>
 </label>
+<div class="voice-rec" data-voice data-max="60" data-denied="{{ led.voice_denied }}" hidden>
+<button type="button" class="voice-btn" data-voice-start>{{ led.voice_rec }}</button>
+<button type="button" class="voice-btn is-live" data-voice-stop hidden>{{ led.voice_stop }} <span data-voice-time lang="en" dir="ltr">0:00</span> / 1:00</button>
+<audio data-voice-preview controls preload="metadata" hidden></audio>
+<button type="button" class="voice-drop" data-voice-drop hidden>{{ led.voice_drop }}</button>
+<input type="file" name="voice" accept="audio/*" data-voice-file hidden>
+<input type="hidden" name="voice_secs" data-voice-secs>
+<p class="voice-msg" data-voice-msg role="status" hidden></p>
+</div>
 <div class="led-kind">
 <button type="submit" name="kind" value="plus" class="led-plus">{{ led.plus }}</button>
 <button type="submit" name="kind" value="minus" class="led-minus">{{ led.minus }}</button>

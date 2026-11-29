@@ -576,3 +576,125 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
   }
   setTimeout(tick, 2500);
 })();
+
+/* Ledger voice notes: record up to 60 s in the browser and attach the file to the entry form. */
+(function voiceNotes() {
+  const box = document.querySelector('[data-voice]');
+  if (!box) return;
+  const canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  let canAttach = false;
+  try { canAttach = typeof DataTransfer === 'function' && !!new DataTransfer().items; } catch (err) { canAttach = false; }
+  if (!canRecord || !canAttach) return; // old browsers simply keep text-only entries
+  box.hidden = false;
+
+  const form = box.closest('form');
+  const startBtn = box.querySelector('[data-voice-start]');
+  const stopBtn = box.querySelector('[data-voice-stop]');
+  const timeEl = box.querySelector('[data-voice-time]');
+  const preview = box.querySelector('[data-voice-preview]');
+  const dropBtn = box.querySelector('[data-voice-drop]');
+  const fileInput = box.querySelector('[data-voice-file]');
+  const secsInput = box.querySelector('[data-voice-secs]');
+  const msg = box.querySelector('[data-voice-msg]');
+  const maxSecs = parseInt(box.getAttribute('data-max'), 10) || 60;
+  const types = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/webm'];
+  let recorder = null, stream = null, chunks = [], started = 0, tick = null, pendingSubmit = null, previewUrl = '';
+
+  const fmt = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  const say = (text) => { msg.textContent = text || ''; msg.hidden = !text; };
+
+  function show(state) {
+    startBtn.hidden = state !== 'idle';
+    stopBtn.hidden = state !== 'live';
+    preview.hidden = state !== 'done';
+    dropBtn.hidden = state !== 'done';
+  }
+
+  function clear() {
+    fileInput.value = '';
+    secsInput.value = '';
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = '';
+    preview.removeAttribute('src');
+    show('idle');
+  }
+
+  function finish() {
+    clearInterval(tick);
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    const mime = (recorder && recorder.mimeType) || 'audio/webm';
+    const blob = new Blob(chunks, { type: mime.split(';')[0] });
+    recorder = null; stream = null;
+    if (!blob.size) { clear(); return; }
+    const ext = mime.indexOf('mp4') >= 0 ? 'm4a' : mime.indexOf('ogg') >= 0 ? 'ogg' : 'webm';
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], 'voice-note.' + ext, { type: blob.type }));
+    fileInput.files = dt.files;
+    secsInput.value = String(Math.max(1, Math.min(maxSecs, Math.round((Date.now() - started) / 1000))));
+    previewUrl = URL.createObjectURL(blob);
+    preview.src = previewUrl;
+    show('done');
+    if (pendingSubmit) {
+      const submitter = pendingSubmit;
+      pendingSubmit = null;
+      if (form.requestSubmit) form.requestSubmit(submitter); else submitter.click();
+    }
+  }
+
+  startBtn.addEventListener('click', async () => {
+    say('');
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (err) {
+      say(box.getAttribute('data-denied'));
+      return;
+    }
+    const mimeType = types.find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
+    const options = { audioBitsPerSecond: 24000 };
+    if (mimeType) options.mimeType = mimeType;
+    try { recorder = new MediaRecorder(stream, options); } catch (err) { recorder = new MediaRecorder(stream); }
+    chunks = [];
+    recorder.addEventListener('dataavailable', (e) => { if (e.data && e.data.size) chunks.push(e.data); });
+    recorder.addEventListener('stop', finish);
+    recorder.start(250);
+    started = Date.now();
+    timeEl.textContent = '0:00';
+    tick = setInterval(() => {
+      const secs = Math.floor((Date.now() - started) / 1000);
+      timeEl.textContent = fmt(Math.min(secs, maxSecs));
+      if (secs >= maxSecs && recorder && recorder.state === 'recording') recorder.stop();
+    }, 250);
+    show('live');
+  });
+
+  stopBtn.addEventListener('click', () => { if (recorder && recorder.state === 'recording') recorder.stop(); });
+  dropBtn.addEventListener('click', clear);
+
+  // Saving while still recording: stop first, then send the form with the same Plus/Minus button.
+  form.addEventListener('submit', (event) => {
+    if (recorder && recorder.state === 'recording') {
+      event.preventDefault();
+      pendingSubmit = event.submitter || form.querySelector('button[type="submit"]');
+      recorder.stop();
+    }
+  });
+})();
+
+/* WhatsApp verification: wait for the shop's message, then go to the dashboard. */
+(function verifyWait() {
+  const box = document.querySelector('[data-verify-state]');
+  if (!box) return;
+  const url = box.getAttribute('data-verify-state');
+  const done = box.getAttribute('data-verify-done');
+  const started = Date.now();
+  async function check() {
+    try {
+      const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
+      if (r.ok && (await r.json()).verified) { window.location.assign(done); return; }
+    } catch (err) { /* offline for a moment; try again */ }
+    if (Date.now() - started < 15 * 60 * 1000) setTimeout(check, document.hidden ? 6000 : 3000);
+  }
+  setTimeout(check, 3000);
+  // Coming back from WhatsApp: check at once.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+})();

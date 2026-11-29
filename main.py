@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
-from flask import Flask, render_template, request, redirect, url_for, session, g, flash, send_from_directory
+from flask import Flask, Request, render_template, request, redirect, url_for, session, g, flash, send_from_directory
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 from flask_limiter import Limiter
@@ -19,7 +19,8 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from billing import register_billing, utc
 from inventory import register_inventory, TRADES, seed_first_notebook
 from legal import register_legal, PAGES as LEGAL_PAGES
-from ledger import register_ledger
+from ledger import register_ledger, VOICE_REQUEST_MAX
+from verify import register_verify
 
 load_dotenv()
 db = SQLAlchemy()
@@ -41,7 +42,7 @@ def now():
 # No inline scripts anywhere. Forms may still post to JazzCash and redirect to WhatsApp.
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
        "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; "
-       "manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
+       "media-src 'self' blob:; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
 MPIN_LOCK = '5 per 15 minutes'  # wrong MPINs per phone number, from any IP
 
 
@@ -99,6 +100,8 @@ class User(db.Model):
     billing_day = db.Column(db.Integer)
     trial_ends_at = db.Column(db.DateTime(timezone=True), nullable=False)
     trade = db.Column(db.String(16))
+    phone_verified_at = db.Column(db.DateTime(timezone=True))  # set when the shop's WhatsApp message arrives
+    verify_code = db.Column(db.String(8), index=True)
 
 
 class Notebook(db.Model):
@@ -171,6 +174,17 @@ class LedgerEntry(db.Model):
     active = db.Column(db.Boolean, nullable=False, default=True)
 
 
+class LedgerVoice(db.Model):
+    """Optional voice note on a ledger entry. Kept apart so lists never load audio."""
+    id = db.Column(db.Integer, primary_key=True)
+    entry_id = db.Column(db.Integer, db.ForeignKey('ledger_entry.id'), nullable=False, unique=True, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    mime = db.Column(db.String(40), nullable=False)
+    secs = db.Column(db.Integer)
+    data = db.Column(db.LargeBinary, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False)
+
+
 class ReconNote(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     period_from = db.Column(db.DateTime(timezone=True), nullable=False)
@@ -188,8 +202,19 @@ def database_uri(value):
     return uri
 
 
+class RakhzaRequest(Request):
+    """16 KB per request everywhere, except the ledger entry form, which may carry a voice note."""
+
+    @property
+    def max_content_length(self):
+        if self.method == 'POST' and self.path == '/ledger/add':
+            return VOICE_REQUEST_MAX
+        return super().max_content_length
+
+
 def create_app(config=None):
     app = Flask(__name__)
+    app.request_class = RakhzaRequest
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     uri = database_uri(os.getenv('DATABASE_URL'))
     app.config.update(SECRET_KEY=os.getenv('SECRET_KEY') or os.urandom(32), SQLALCHEMY_DATABASE_URI=uri,
@@ -224,6 +249,7 @@ def create_app(config=None):
             'notebook_new': 'inventory',
             'jazzcash_wait': 'upgrade',
             'ledger': 'dashboard',
+            'verify_phone': 'dashboard',
         }.get(request.endpoint)
         if not dest and request.endpoint in LEGAL_PAGES:
             dest = 'dashboard' if session.get('user_id') else 'signup'
@@ -318,6 +344,8 @@ def create_app(config=None):
             session.update(user_id=user.id, lang=lang)
             seed_first_notebook(db, Notebook, Item, StockMove, now, user, lang)
             log.info('signup ok user=%s trade=%s', user.id, trade)
+            if app.extensions['rakhza_verify_enabled']():
+                return redirect(url_for('verify_phone'))
             return redirect(url_for('inventory'))
         return render_template('auth.html', mode='signup')
 
@@ -380,7 +408,8 @@ def create_app(config=None):
     register_billing(app, db, User, Payment, now, ReconNote, csrf=csrf)
     register_inventory(app, db, User, Item, StockMove, Notebook, now)
     register_legal(app)
-    register_ledger(app, db, Ledger, LedgerEntry, now)
+    register_ledger(app, db, Ledger, LedgerEntry, LedgerVoice, now)
+    register_verify(app, db, User, now, csrf=csrf)
     db_uri = app.config.get('SQLALCHEMY_DATABASE_URI') or ''
     db_kind = 'postgres' if 'postgres' in db_uri else 'sqlite'
     log.info('Rakhza started log_level=%s db=%s', app.config['LOG_LEVEL'], db_kind)

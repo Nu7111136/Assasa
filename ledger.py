@@ -9,7 +9,7 @@ from datetime import date
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
-from flask import abort, flash, g, redirect, render_template, request, session, url_for
+from flask import abort, flash, g, make_response, redirect, render_template, request, session, url_for
 from sqlalchemy import case, func
 
 log = logging.getLogger('rakhza')
@@ -20,6 +20,9 @@ NOTE_MAX = 80
 NAME_MAX = 40
 MAX_LEDGERS = 10
 WA_MAX = 3500  # keep the wa.me link well under what phones and WhatsApp accept
+VOICE_MAX_SECS = 60
+VOICE_MAX_BYTES = 700_000  # 60 s of compressed speech is ~120-480 KB depending on the phone
+VOICE_REQUEST_MAX = VOICE_MAX_BYTES + 64_000
 
 LEDGER = {
     'en': dict(
@@ -30,7 +33,10 @@ LEDGER = {
         receivable='Receivable', payable='Payable', settled='Settled',
         kind_help='I paid (+): you paid for them or gave them money or goods, so they owe you. I received (−): they paid for you or gave you money or goods, so you owe them.',
         choose='Ledger', go='Open', new='New ledger', new_name='Name', new_ph='e.g. Umair, Nouman, Shop cash',
-        create='Create ledger', cancel='Cancel', first_help='Give your first ledger a name. Use one ledger for each person or account.',
+        create='Create ledger', cancel='Cancel',
+        voice_rec='🎤 Record voice note', voice_stop='■ Stop', voice_drop='Delete recording',
+        voice_denied='Microphone is blocked. Allow it for this site in your browser settings.',
+        voice_bad='The voice note could not be saved. Record it again (up to 60 seconds).', voice_note='Voice note', first_help='Give your first ledger a name. Use one ledger for each person or account.',
         rename='Rename', save_name='Save name', delete='Delete this ledger',
         delete_ask='Delete this ledger and all its entries?', deleted='Ledger deleted.',
         created='Ledger created.', renamed='Name saved.', full_10='You already have 10 ledgers. Delete one to add another.',
@@ -58,7 +64,10 @@ LEDGER = {
         receivable='قابلِ وصول', payable='واجب الادا', settled='حساب برابر',
         kind_help='میں نے ادا کیا (+): آپ نے ان کے لیے رقم دی یا مال دیا، وہ آپ کے مقروض ہیں۔ میں نے وصول کیا (−): انہوں نے آپ کے لیے رقم دی یا مال دیا، آپ ان کے مقروض ہیں۔',
         choose='کھاتہ', go='کھولیں', new='نیا کھاتہ', new_name='نام', new_ph='مثلاً عمیر، نعمان، دکان کا کیش',
-        create='کھاتہ بنائیں', cancel='منسوخ', first_help='اپنے پہلے کھاتے کا نام لکھیں۔ ہر شخص یا حساب کا الگ کھاتہ رکھیں۔',
+        create='کھاتہ بنائیں', cancel='منسوخ',
+        voice_rec='🎤 وائس نوٹ ریکارڈ کریں', voice_stop='■ روکیں', voice_drop='ریکارڈنگ مٹائیں',
+        voice_denied='مائیک بند ہے۔ براؤزر کی سیٹنگ میں اس سائٹ کے لیے مائیک کی اجازت دیں۔',
+        voice_bad='وائس نوٹ محفوظ نہیں ہو سکا۔ دوبارہ ریکارڈ کریں (زیادہ سے زیادہ 60 سیکنڈ)۔', voice_note='وائس نوٹ', first_help='اپنے پہلے کھاتے کا نام لکھیں۔ ہر شخص یا حساب کا الگ کھاتہ رکھیں۔',
         rename='نام بدلیں', save_name='نام محفوظ کریں', delete='یہ کھاتہ مٹائیں',
         delete_ask='یہ کھاتہ اور اس کے تمام اندراج مٹا دیں؟', deleted='کھاتہ مٹا دیا گیا۔',
         created='کھاتہ بن گیا۔', renamed='نام محفوظ ہو گیا۔', full_10='آپ کے 10 کھاتے ہو چکے۔ نیا بنانے کے لیے ایک مٹائیں۔',
@@ -113,6 +122,19 @@ def clean_name(value):
     return re.sub(r'\s+', ' ', (value or '').strip())[:NAME_MAX + 1]
 
 
+def sniff_audio(data):
+    """Audio type from the file's first bytes, or None. The browser's own label is not trusted."""
+    if data[:4] == b'\x1a\x45\xdf\xa3':
+        return 'audio/webm'
+    if data[:4] == b'OggS':
+        return 'audio/ogg'
+    if data[4:8] == b'ftyp':
+        return 'audio/mp4'
+    if data[:3] == b'ID3' or (len(data) > 1 and data[0] == 0xFF and data[1] & 0xE0 == 0xE0):
+        return 'audio/mpeg'
+    return None
+
+
 def balance_word(total, c):
     if total > 0:
         return c['receivable']
@@ -131,7 +153,7 @@ def wa_number(value):
     return None, None
 
 
-def register_ledger(app, db, Ledger, LedgerEntry, now):
+def register_ledger(app, db, Ledger, LedgerEntry, LedgerVoice, now):
 
     def copy():
         return LEDGER[getattr(g, 'lang', 'en')]
@@ -189,7 +211,32 @@ def register_ledger(app, db, Ledger, LedgerEntry, now):
         return 0 < len(name) <= NAME_MAX and not name_taken(user, name, skip_id)
 
     def ordered(q):
-        return q.order_by(LedgerEntry.day, LedgerEntry.created_at, LedgerEntry.id).all()
+        rows = q.order_by(LedgerEntry.day, LedgerEntry.created_at, LedgerEntry.id).all()
+        ids = [r.id for r in rows]
+        voiced = set(db.session.scalars(
+            db.select(LedgerVoice.entry_id).where(LedgerVoice.entry_id.in_(ids)))) if ids else set()
+        for r in rows:
+            r.has_voice = r.id in voiced
+        return rows
+
+    def read_voice():
+        """(data, mime, secs) from the form; None when there is no recording; False when it is not acceptable."""
+        upload = request.files.get('voice')
+        if not upload or not upload.filename:
+            return None
+        data = upload.read(VOICE_MAX_BYTES + 1)
+        if not data:
+            return None
+        mime = sniff_audio(data)
+        if len(data) > VOICE_MAX_BYTES or not mime:
+            return False
+        raw = (request.form.get('voice_secs') or '').strip()
+        secs = min(int(raw), VOICE_MAX_SECS) if raw.isdigit() else None
+        return data, mime, secs
+
+    def drop_voice(entry_ids):
+        if entry_ids:
+            LedgerVoice.query.filter(LedgerVoice.entry_id.in_(entry_ids)).delete(synchronize_session=False)
 
     def day_sums(rows):
         plus = sum(r.amount_rs for r in rows if r.kind == 'plus')
@@ -216,7 +263,7 @@ def register_ledger(app, db, Ledger, LedgerEntry, now):
         """One fixed-width row: date, Dr/Cr, amount, notes. Notes last so Urdu text cannot break the columns."""
         kind = c['plus_short'] if row.kind == 'plus' else c['minus_short']
         amount = ('+' if row.kind == 'plus' else '−') + rs(row.amount_rs)
-        note = (row.note or '')[:24]
+        note = ((row.note or '')[:24] + (' 🎤' if getattr(row, 'has_voice', False) else '')).strip()
         return f"{row.day.strftime('%d/%m/%y')}  {kind:<5} {amount:>10}  {note}".rstrip()
 
     def balance_line(total, c):
@@ -335,6 +382,7 @@ def register_ledger(app, db, Ledger, LedgerEntry, now):
             return redirect(url_for('login'))
         book = own_ledger(lid)
         book.active = False
+        drop_voice(list(db.session.scalars(db.select(LedgerEntry.id).where(LedgerEntry.ledger_id == book.id))))
         LedgerEntry.query.filter_by(ledger_id=book.id).update({LedgerEntry.active: False}, synchronize_session=False)
         db.session.commit()
         log.info('ledger delete id=%s user=%s', book.id, user.id)
@@ -356,10 +404,20 @@ def register_ledger(app, db, Ledger, LedgerEntry, now):
         if kind not in KINDS or amount is None or day is None:
             flash(c['invalid'])
             return redirect(back_to(book, parse_day(f.get('day'), today())))
-        db.session.add(LedgerEntry(user_id=user.id, ledger_id=book.id, day=day, kind=kind, amount_rs=amount,
-                                   note=note, created_at=now(), active=True))
+        voice = read_voice()
+        if voice is False:
+            flash(c['voice_bad'])
+            return redirect(back_to(book, day))
+        entry = LedgerEntry(user_id=user.id, ledger_id=book.id, day=day, kind=kind, amount_rs=amount,
+                            note=note, created_at=now(), active=True)
+        db.session.add(entry)
+        if voice:
+            db.session.flush()
+            data, mime, secs = voice
+            db.session.add(LedgerVoice(entry_id=entry.id, user_id=user.id, mime=mime, secs=secs,
+                                       data=data, created_at=now()))
         db.session.commit()
-        log.info('ledger add kind=%s ledger=%s user=%s', kind, book.id, user.id)
+        log.info('ledger add kind=%s ledger=%s user=%s voice=%s', kind, book.id, user.id, bool(voice))
         flash(c['added_plus'] if kind == 'plus' else c['added_minus'], 'ok')
         return redirect(back_to(book, day))
 
@@ -373,6 +431,7 @@ def register_ledger(app, db, Ledger, LedgerEntry, now):
             abort(404)
         book = own_ledger(row.ledger_id)
         row.active = False
+        drop_voice([row.id])
         db.session.commit()
         log.info('ledger remove entry=%s user=%s', row.id, user.id)
         flash(copy()['removed'], 'ok')
@@ -397,3 +456,18 @@ def register_ledger(app, db, Ledger, LedgerEntry, now):
         text = whatsapp_text(user, book, rows, day, c)
         log.info('ledger whatsapp scope=%s rows=%s ledger=%s user=%s', 'all' if full else 'day', len(rows), book.id, user.id)
         return redirect(f'https://wa.me/{intl}?text={quote(text)}')
+
+    @app.get('/ledger/voice/<int:eid>')
+    def ledger_voice(eid):
+        user = shop()
+        row = db.session.get(LedgerEntry, eid) if user else None
+        if not row or row.user_id != user.id or not row.active:
+            abort(404)
+        voice = LedgerVoice.query.filter_by(entry_id=eid, user_id=user.id).first()
+        if not voice:
+            abort(404)
+        resp = make_response(voice.data)
+        resp.headers['Content-Type'] = voice.mime
+        resp.headers['Content-Disposition'] = 'inline'
+        # Safari only plays audio when the server answers byte-range requests.
+        return resp.make_conditional(request, accept_ranges=True, complete_length=len(voice.data))

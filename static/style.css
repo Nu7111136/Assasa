@@ -647,3 +647,26 @@ body:has(.stock-sheet) footer{max-width:720px}
 .led-dialog-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
 .led-dialog-actions button{margin:0}
 @media (max-width:380px){.led-switch-row .led-switch{flex-basis:55%}.led-new-btn{padding:10px 12px;font-size:14px}}
+/* Ledger voice notes (ui-37) */
+.voice-rec{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
+.voice-rec[hidden]{display:none}
+.voice-btn{width:auto;margin:0;min-height:44px;padding:10px 14px;border-radius:12px;font-size:15px;background:#fff!important;color:var(--rx-wine)!important;border:1px solid var(--rx-hair);box-shadow:none}
+.voice-btn.is-live{background:var(--rx-crimson2)!important;color:#fff!important;border-color:var(--rx-crimson2);animation:voice-pulse 1.2s ease-in-out infinite}
+@keyframes voice-pulse{50%{box-shadow:0 0 0 6px rgba(154,31,48,.18)}}
+@media (prefers-reduced-motion:reduce){.voice-btn.is-live{animation:none}}
+.voice-rec audio{flex:1 1 220px;max-width:100%;height:40px}
+.voice-drop{width:auto;margin:0;min-height:40px;padding:8px 12px;border-radius:12px;font-size:14px;background:#fff!important;color:var(--rx-crimson2)!important;border:1px solid rgba(154,31,48,.35);box-shadow:none}
+.voice-msg{flex:1 1 100%;margin:0;font-size:13px;color:var(--rx-crimson2);font-weight:600}
+.led-voice{display:block;width:100%;max-width:260px;height:36px;margin-top:6px}
+.voice-rec [hidden]{display:none!important}
+/* WhatsApp verification (ui-39) */
+.verify-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#E7F4EC;border:1px solid rgba(47,107,79,.35);color:var(--rx-emerald2);text-decoration:none;font-weight:600;font-size:14px}
+.verify-strip strong{flex:0 0 auto;padding:6px 10px;border-radius:999px;background:#1E9E5E;color:#fff;font-size:13px}
+.verify{text-align:start}
+.verify-steps{padding-inline-start:22px;line-height:1.7;margin:12px 0}
+.verify-wa{background:linear-gradient(145deg,#2BB673,#1E9E5E 55%,#167A49)!important;color:#fff!important;font-size:17px}
+.verify-msg{text-align:center;margin:10px 0 4px;color:var(--muted)}
+.verify-msg code{font-size:16px;font-weight:700;letter-spacing:.04em;background:var(--rx-paper);border:1px solid var(--rx-hair);border-radius:8px;padding:4px 10px}
+.verify-wait{display:flex;align-items:center;justify-content:center;gap:10px;margin:14px 0 8px;font-weight:600;color:var(--muted)}
+.verify-spin{width:22px;height:22px;margin:0;border-width:3px}
+.verify .hero-title{background:none;-webkit-background-clip:unset;background-clip:unset;-webkit-text-fill-color:var(--rx-wine);color:var(--rx-wine)}
