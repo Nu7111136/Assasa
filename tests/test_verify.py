@@ -97,3 +97,10 @@ def test_meta_test_number_accepted(client, app):
     assert code_on_page(client)[0].startswith('https://wa.me/15551234567?text=')
     app.config.update(WHATSAPP_VERIFY_NUMBER='+92 300 1234567')  # spaces or + are not accepted: stays off
     assert client.get('/verify').location.endswith('/dashboard')
+
+
+def test_qr_for_computers(client, on):
+    signup(client)
+    html = client.get('/verify').text
+    assert 'class="verify-qr"' in html and 'src="data:image/svg+xml' in html
+    assert 'Scan this with your phone camera' in html

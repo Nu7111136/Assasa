@@ -19,6 +19,7 @@ import secrets
 import urllib.request
 from urllib.parse import quote
 
+import segno
 from flask import abort, flash, g, jsonify, redirect, render_template, request, url_for
 
 log = logging.getLogger('rakhza')
@@ -34,6 +35,7 @@ TEXT = {
         step3='Come back here. This page updates by itself.',
         button='Verify on WhatsApp', waiting='Waiting for your message…',
         wrong_phone='Send it from the same number you signed up with: {phone}.',
+        qr='On a computer? Scan this with your phone camera, then tap Send in WhatsApp.',
         skip='Skip for now', done='Your WhatsApp number is verified.', already='Your number is already verified.',
         reply='Rakhza: your number is verified ✅. You can go back to the app.',
     ),
@@ -45,6 +47,7 @@ TEXT = {
         step3='یہاں واپس آئیں۔ یہ صفحہ خود بدل جائے گا۔',
         button='واٹس ایپ پر تصدیق کریں', waiting='آپ کے پیغام کا انتظار ہے…',
         wrong_phone='اسی نمبر سے بھیجیں جس سے اکاؤنٹ بنایا تھا: {phone}۔',
+        qr='کمپیوٹر پر ہیں؟ فون کے کیمرے سے یہ کوڈ اسکین کریں، پھر واٹس ایپ میں بھیجیں دبائیں۔',
         skip='ابھی نہیں', done='آپ کا واٹس ایپ نمبر تصدیق ہو گیا۔', already='آپ کا نمبر پہلے سے تصدیق شدہ ہے۔',
         reply='Rakhza: آپ کا نمبر تصدیق ہو گیا ✅۔ اب ایپ پر واپس جائیں۔',
     ),
@@ -128,7 +131,9 @@ def register_verify(app, db, User, now, csrf=None):
             return redirect(url_for('dashboard'))
         message = f'RAKHZA {code_for(user)}'
         link = f"https://wa.me/{cfg['WHATSAPP_VERIFY_NUMBER']}?text={quote(message)}"
-        return render_template('verify.html', heading=c['title'], v=c, link=link, message=message, phone=user.phone)
+        qr = segno.make(link, error='m').svg_data_uri(scale=5, border=2)  # data: URI, allowed by img-src
+        return render_template('verify.html', heading=c['title'], v=c, link=link, message=message, phone=user.phone,
+                               qr=qr)
 
     @app.get('/verify/state')
     def verify_state():

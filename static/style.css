@@ -669,4 +669,8 @@ body:has(.stock-sheet) footer{max-width:720px}
 .verify-msg code{font-size:16px;font-weight:700;letter-spacing:.04em;background:var(--rx-paper);border:1px solid var(--rx-hair);border-radius:8px;padding:4px 10px}
 .verify-wait{display:flex;align-items:center;justify-content:center;gap:10px;margin:14px 0 8px;font-weight:600;color:var(--muted)}
 .verify-spin{width:22px;height:22px;margin:0;border-width:3px}
+.verify-qr{display:none;margin:16px auto 4px;text-align:center}
+.verify-qr img{display:block;margin:0 auto 8px;background:#fff;border-radius:12px;border:1px solid var(--rx-hair);padding:6px;image-rendering:pixelated}
+.verify-qr figcaption{font-size:14px;color:var(--muted)}
+@media (hover:hover) and (pointer:fine){.verify-qr{display:block}}
 .verify .hero-title{background:none;-webkit-background-clip:unset;background-clip:unset;-webkit-text-fill-color:var(--rx-wine);color:var(--rx-wine)}
