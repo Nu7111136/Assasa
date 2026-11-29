@@ -175,7 +175,10 @@ def register_billing(app, db, User, Payment, now, ReconNote=None, csrf=None):
                    'jazzcash_pay', 'jazzcash_return', 'jazzcash_ipn', 'jazzcash_wait', 'jazzcash_state',
                    'static', 'sw', 'switch_language',
                    'terms', 'privacy', 'refunds', 'contact',
-                   'verify_phone', 'verify_state', 'whatsapp_webhook', 'whatsapp_webhook_check'}
+                   'verify_phone', 'verify_state', 'whatsapp_webhook', 'whatsapp_webhook_check',
+                   'settings', 'settings_name', 'settings_phone', 'settings_mpin', 'settings_delete',
+                   'profile_photo', 'profile_photo_save', 'profile_photo_remove', 'profile_photo_img',
+                   'ledger_shared', 'ledger_shared_voice'}
         if g.is_admin:
             allowed.update({'admin_home', 'admin_payments', 'review_payment', 'admin_recon'})
         if g.user:

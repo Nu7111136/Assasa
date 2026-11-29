@@ -1,0 +1,54 @@
+{% extends 'base.html' %}{% block content %}
+<h1 class="hero-title">{{ p.settings_title }}</h1>
+
+<section class="set-card">
+<h2>{{ p.name_title }}</h2>
+<form method="post" action="{{ url_for('settings_name') }}" class="stack compact">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="field"><label for="set-name">{{ t.name }}</label>
+<input id="set-name" name="name" value="{{ user.name }}" maxlength="120" required autocomplete="name"{% if lang=='ur' %} lang="ur" dir="rtl" inputmode="none" data-kb="ur"{% else %} lang="en" dir="ltr" autocapitalize="words"{% endif %}></div>
+<button>{{ p.name_save }}</button>
+</form>
+</section>
+
+<section class="set-card">
+<h2>{{ p.phone_title }}</h2>
+<p class="set-now">{{ p.phone_now }}: <bdi dir="ltr" lang="en">{{ user.phone }}</bdi>
+{% if me_verified %}<span class="badge-verified">✓ {{ p.verified }}</span>
+{% elif verify_banner %}<a class="badge-unverified" href="{{ url_for('verify_phone') }}">{{ p.not_verified }} · {{ p.verify_now }}</a>{% endif %}</p>
+<form method="post" action="{{ url_for('settings_phone') }}" class="stack compact">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="field"><label for="set-phone">{{ p.phone_new }}</label>
+<input id="set-phone" name="phone" type="tel" lang="en" dir="ltr" inputmode="tel" placeholder="03XXXXXXXXX" pattern="03[0-9]{9}" maxlength="11" required autocomplete="tel" spellcheck="false" data-digits="11">
+<p class="hint">{{ p.phone_help }}</p></div>
+<div class="field"><label for="set-phone-pin">{{ p.mpin_current }}</label>
+<input id="set-phone-pin" name="current" class="mpin" type="password" lang="en" dir="ltr" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required autocomplete="current-password" placeholder="••••••"></div>
+<button>{{ p.phone_save }}</button>
+</form>
+</section>
+
+<section class="set-card">
+<h2>{{ p.mpin_title }}</h2>
+<form method="post" action="{{ url_for('settings_mpin') }}" class="stack compact">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="field"><label for="set-cur">{{ p.mpin_current }}</label>
+<input id="set-cur" name="current" class="mpin" type="password" lang="en" dir="ltr" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required autocomplete="current-password" placeholder="••••••"></div>
+<div class="field"><label for="set-new">{{ p.mpin_new }}</label>
+<input id="set-new" name="password" class="mpin" type="password" lang="en" dir="ltr" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required autocomplete="new-password" placeholder="••••••"></div>
+<div class="field"><label for="set-again">{{ p.mpin_again }}</label>
+<input id="set-again" name="confirm" class="mpin" type="password" lang="en" dir="ltr" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required autocomplete="new-password" placeholder="••••••"></div>
+<button>{{ p.mpin_save }}</button>
+</form>
+</section>
+
+<section class="set-card set-danger">
+<h2>{{ p.delete_title }}</h2>
+<p class="hint">{{ p.delete_help }}</p>
+<form method="post" action="{{ url_for('settings_delete') }}" class="stack compact acct-del" data-ask="{{ p.delete_ask }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="field"><label for="set-del-pin">{{ p.mpin_current }}</label>
+<input id="set-del-pin" name="current" class="mpin" type="password" lang="en" dir="ltr" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required autocomplete="current-password" placeholder="••••••"></div>
+<button class="btn-danger">{{ p.delete_save }}</button>
+</form>
+</section>
+{% endblock %}

@@ -21,6 +21,7 @@ from inventory import register_inventory, TRADES, seed_first_notebook
 from legal import register_legal, PAGES as LEGAL_PAGES
 from ledger import register_ledger, VOICE_REQUEST_MAX
 from verify import register_verify
+from profile import register_profile, PHOTO_REQUEST_MAX
 
 load_dotenv()
 db = SQLAlchemy()
@@ -186,6 +187,27 @@ class LedgerVoice(db.Model):
     created_at = db.Column(db.DateTime(timezone=True), nullable=False)
 
 
+class LedgerShare(db.Model):
+    """Read-only link sent with a WhatsApp ledger, so the other person sees a real table and voice notes."""
+    id = db.Column(db.Integer, primary_key=True)
+    token = db.Column(db.String(32), nullable=False, unique=True, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    ledger_id = db.Column(db.Integer, db.ForeignKey('ledger.id'), nullable=False, index=True)
+    day = db.Column(db.Date)  # None = the full ledger
+    lang = db.Column(db.String(2), nullable=False, default='en')
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+
+
+class UserPhoto(db.Model):
+    """Profile picture, shrunk in the browser before upload. One per account."""
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, unique=True, index=True)
+    mime = db.Column(db.String(20), nullable=False)
+    data = db.Column(db.LargeBinary, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False)
+
+
 class ReconNote(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     period_from = db.Column(db.DateTime(timezone=True), nullable=False)
@@ -204,12 +226,14 @@ def database_uri(value):
 
 
 class RakhzaRequest(Request):
-    """16 KB per request everywhere, except the ledger entry form, which may carry a voice note."""
+    """16 KB per request everywhere, except the ledger entry form (voice note) and the profile picture."""
 
     @property
     def max_content_length(self):
         if self.method == 'POST' and self.path == '/ledger/add':
             return VOICE_REQUEST_MAX
+        if self.method == 'POST' and self.path == '/profile/photo':
+            return PHOTO_REQUEST_MAX
         return super().max_content_length
 
 
@@ -251,6 +275,8 @@ def create_app(config=None):
             'jazzcash_wait': 'upgrade',
             'ledger': 'dashboard',
             'verify_phone': 'dashboard',
+            'settings': 'dashboard',
+            'profile_photo': 'dashboard',
         }.get(request.endpoint)
         if not dest and request.endpoint in LEGAL_PAGES:
             dest = 'dashboard' if session.get('user_id') else 'signup'
@@ -308,7 +334,8 @@ def create_app(config=None):
             session['lang'] = lang
         page = request.args.get('page', 'signup')
         allowed = ('signup', 'login', 'forgot_password', 'dashboard', 'upgrade', 'admin_home', 'admin_payments',
-                   'inventory', 'inventory_new', 'inventory_item', 'stock_move', 'stock_pick', 'notebook_new', 'ledger')
+                   'inventory', 'inventory_new', 'inventory_item', 'stock_move', 'stock_pick', 'notebook_new', 'ledger',
+                   'settings', 'profile_photo')
         if page == 'jazzcash_wait':
             page = 'upgrade'
         allowed += tuple(LEGAL_PAGES)
@@ -409,8 +436,14 @@ def create_app(config=None):
     register_billing(app, db, User, Payment, now, ReconNote, csrf=csrf)
     register_inventory(app, db, User, Item, StockMove, Notebook, now)
     register_legal(app)
-    register_ledger(app, db, Ledger, LedgerEntry, LedgerVoice, now)
+    app.extensions['rakhza_user_model'] = User
+    register_ledger(app, db, Ledger, LedgerEntry, LedgerVoice, now, LedgerShare)
     register_verify(app, db, User, now, csrf=csrf)
+    register_profile(app, db, limiter, dict(User=User, UserPhoto=UserPhoto, Notebook=Notebook, Item=Item,
+                                            StockMove=StockMove, Ledger=Ledger, LedgerEntry=LedgerEntry,
+                                            LedgerVoice=LedgerVoice, LedgerShare=LedgerShare, Payment=Payment,
+                                            ReconNote=ReconNote),
+                     now, is_mpin)
     db_uri = app.config.get('SQLALCHEMY_DATABASE_URI') or ''
     db_kind = 'postgres' if 'postgres' in db_uri else 'sqlite'
     log.info('Rakhza started log_level=%s db=%s', app.config['LOG_LEVEL'], db_kind)

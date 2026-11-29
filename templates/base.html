@@ -1,9 +1,10 @@
 <!doctype html><html lang="{{ lang }}" dir="{{ 'rtl' if lang == 'ur' else 'ltr' }}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#4A0D1A"><meta name="robots" content="{{ 'index,follow' if legal_pages is defined and request.endpoint in legal_pages else 'noindex,nofollow' }}">
-<title>Rakhza · {{ heading if heading is defined else (t[mode] if mode is defined else t.dashboard) }}</title><link rel="manifest" href="/static/manifest.webmanifest"><link rel="icon" href="/static/icon-192.png"><link rel="apple-touch-icon" href="/static/icon-192.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap"><link rel="stylesheet" href="/static/style.css?v=ui-41"></head>
+<title>Rakhza · {{ heading if heading is defined else (t[mode] if mode is defined else t.dashboard) }}</title><link rel="manifest" href="/static/manifest.webmanifest"><link rel="icon" href="/static/icon-192.png"><link rel="apple-touch-icon" href="/static/icon-192.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap"><link rel="stylesheet" href="/static/style.css?v=ui-42"></head>
 <body><header>
 <div class="header-start">{% if back_href %}<a class="back" id="back-btn" href="{{ back_href }}">{{ t.back }}</a>{% endif %}
 <a class="brand" href="/">Rakhza <span lang="ur">رکھزا</span></a></div>
+{% if account %}<details class="me-menu"><summary aria-label="{{ ptext.menu }}">{% if me_photo %}<img class="me-avatar" src="{{ me_photo }}" alt="" width="36" height="36">{% else %}<span class="me-avatar me-initials">{{ me_initials }}</span>{% endif %}{% if me_verified %}<span class="me-tick" title="{{ ptext.verified }}">✓</span>{% endif %}</summary><div class="me-pop"><a href="{{ url_for('profile_photo') }}">{{ ptext.photo }}</a><a href="{{ url_for('settings') }}">{{ ptext.settings }}</a></div></details>{% endif %}
 <nav aria-label="Language"><a href="{{ url_for('switch_language',lang='en',page=request.endpoint) }}" lang="en">EN</a><a href="{{ url_for('switch_language',lang='ur',page=request.endpoint) }}" lang="ur">اردو</a></nav>
 </header>
 <main class="sheet{% if request.endpoint in ('admin_home','admin_payments') %} admin-sheet{% endif %}{% if request.endpoint in ('inventory','inventory_new','inventory_item','stock_move','stock_pick','ledger') %} stock-sheet{% endif %}">{% if account %}{% if test_mode %}<aside class="test-strip">{{ 'TEST: Day' if lang=='en' else 'آزمائش: دن' }} {{tester_day}}</aside>{% endif %}
@@ -26,4 +27,4 @@
 <a href="{{ url_for('ledger') }}" class="{{ 'is-on' if request.endpoint=='ledger' }}">{{ led.title }}</a>
 </nav>
 {% endif %}
-<script src="/static/app.js?v=ui-41" defer></script></body></html>
+<script src="/static/app.js?v=ui-42" defer></script></body></html>

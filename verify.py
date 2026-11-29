@@ -28,14 +28,15 @@ GRAPH = 'https://graph.facebook.com'
 
 TEXT = {
     'en': dict(
-        title='Verify your number', banner='Verify your WhatsApp number', banner_go='Verify now',
-        lead='Send one WhatsApp message to Rakhza from {phone}. It is free and takes 10 seconds.',
-        step1='Tap the green button. WhatsApp opens with the message already typed.',
+        title='Confirm your WhatsApp number', banner='Confirm your WhatsApp number', banner_go='Confirm now',
+        lead='Just send us one WhatsApp message from {phone}. That proves the number is yours and saves it '
+             'to your Rakhza account. It is free and takes 10 seconds.',
+        step1='Tap the green button. WhatsApp opens with the message already written.',
         step2='Tap Send in WhatsApp. Do not change the message.',
-        step3='Come back here. This page updates by itself.',
+        step3='Come back here. Your account gets a green Verified tick by itself.',
         button='Verify on WhatsApp', waiting='Waiting for your message…',
         wrong_phone='Send it from the same number you signed up with: {phone}.',
-        qr='On a computer? Scan this with your phone camera, then tap Send in WhatsApp.',
+        qr='On a computer? Scan this code with your phone camera. WhatsApp opens with the message ready; tap Send.',
         wrong_from='We got your message from {got}, but this account is {mine}. Send it from the WhatsApp on '
                    '{mine}. Two WhatsApps on one phone? Open the one on {mine}, find the chat with Rakhza and '
                    'send the code shown above.',
@@ -44,14 +45,15 @@ TEXT = {
         reply='Rakhza: your number is verified ✅. You can go back to the app.',
     ),
     'ur': dict(
-        title='اپنا نمبر تصدیق کریں', banner='اپنا واٹس ایپ نمبر تصدیق کریں', banner_go='ابھی تصدیق کریں',
-        lead='{phone} سے رکھزا کو ایک واٹس ایپ پیغام بھیجیں۔ یہ مفت ہے اور 10 سیکنڈ لگتے ہیں۔',
+        title='اپنا واٹس ایپ نمبر تصدیق کریں', banner='اپنا واٹس ایپ نمبر تصدیق کریں', banner_go='ابھی تصدیق کریں',
+        lead='بس {phone} سے ہمیں ایک واٹس ایپ پیغام بھیجیں۔ اس سے ثابت ہوتا ہے کہ نمبر آپ کا ہے اور یہ آپ کے '
+             'رکھزا اکاؤنٹ میں محفوظ ہو جاتا ہے۔ یہ مفت ہے اور 10 سیکنڈ لگتے ہیں۔',
         step1='سبز بٹن دبائیں۔ واٹس ایپ پیغام لکھا ہوا کھلے گا۔',
         step2='واٹس ایپ میں بھیجیں دبائیں۔ پیغام نہ بدلیں۔',
-        step3='یہاں واپس آئیں۔ یہ صفحہ خود بدل جائے گا۔',
+        step3='یہاں واپس آئیں۔ آپ کے اکاؤنٹ پر خود سبز "تصدیق شدہ" نشان لگ جائے گا۔',
         button='واٹس ایپ پر تصدیق کریں', waiting='آپ کے پیغام کا انتظار ہے…',
         wrong_phone='اسی نمبر سے بھیجیں جس سے اکاؤنٹ بنایا تھا: {phone}۔',
-        qr='کمپیوٹر پر ہیں؟ فون کے کیمرے سے یہ کوڈ اسکین کریں، پھر واٹس ایپ میں بھیجیں دبائیں۔',
+        qr='کمپیوٹر پر ہیں؟ فون کے کیمرے سے یہ کوڈ اسکین کریں۔ واٹس ایپ پیغام کے ساتھ کھلے گا، بھیجیں دبائیں۔',
         wrong_from='آپ کا پیغام {got} سے آیا، لیکن یہ اکاؤنٹ {mine} کا ہے۔ {mine} والے واٹس ایپ سے بھیجیں۔ '
                    'ایک فون پر دو واٹس ایپ ہیں؟ {mine} والا کھولیں، رکھزا کی چیٹ میں اوپر والا کوڈ بھیجیں۔',
         business='واٹس ایپ بزنس استعمال کرتے ہیں؟ وہاں کھولیں',
@@ -139,7 +141,6 @@ def register_verify(app, db, User, now, csrf=None):
         if not enabled():
             return redirect(url_for('dashboard'))
         if user.phone_verified_at:
-            flash(c['already'], 'ok')
             return redirect(url_for('dashboard'))
         message = f'RAKHZA {code_for(user)}'
         link = f"https://wa.me/{cfg['WHATSAPP_VERIFY_NUMBER']}?text={quote(message)}"
@@ -156,8 +157,6 @@ def register_verify(app, db, User, now, csrf=None):
         user = getattr(g, 'user', None)
         if not user:
             return jsonify(verified=False), 401
-        if user.phone_verified_at:
-            flash(copy()['done'], 'ok')
         if user.phone_verified_at:
             return jsonify(verified=True)
         wrong = copy()['wrong_from'].format(got=user.verify_wrong_from, mine=user.phone) if user.verify_wrong_from else ''

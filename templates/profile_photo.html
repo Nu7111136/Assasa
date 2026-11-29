@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% block content %}
+<h1 class="hero-title">{{ p.photo_title }}</h1>
+<p class="lead">{{ p.photo_help }}</p>
+<div class="photo-now">{% if me_photo %}<img class="photo-big" src="{{ me_photo }}" alt="" width="128" height="128">{% else %}<span class="photo-big me-initials">{{ me_initials }}</span>{% endif %}
+<img class="photo-big photo-preview" alt="" width="128" height="128" hidden></div>
+<form method="post" action="{{ url_for('profile_photo_save') }}" enctype="multipart/form-data" class="stack compact photo-form">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label class="button-link btn-quiet photo-pick" for="photo">{{ p.photo_pick }}</label>
+<input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/*" required class="photo-input">
+<button>{{ p.photo_save }}</button>
+</form>
+{% if me_photo %}<form method="post" action="{{ url_for('profile_photo_remove') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-quiet">{{ p.photo_remove }}</button></form>{% endif %}
+{% endblock %}

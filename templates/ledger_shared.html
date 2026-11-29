@@ -1,0 +1,40 @@
+{% extends 'base.html' %}{% block content %}
+{% if gone %}
+<h1 class="hero-title">{{ c.wa_head }}</h1>
+<p class="lead">{{ c.share_gone }}</p>
+{% else %}
+<section class="share-head" dir="{{ 'rtl' if share.lang == 'ur' else 'ltr' }}" lang="{{ share.lang }}">
+<p class="share-kicker">{{ c.wa_head }}</p>
+<h1 class="hero-title led-name">{{ book.name }}</h1>
+<p class="lead">{{ c.wa_from }}: {{ owner.name if owner else '' }} · {{ day_text if not full else c.full }}</p>
+<section class="led-total{{ ' is-minus' if total > 0 }}">
+<span class="led-total-label">{{ c.total }}</span>
+<strong class="led-total-num">{{ c.rs }} <bdi lang="en" dir="ltr">{{ shown(total) }}</bdi></strong>
+<span class="led-total-word">{{ word }}</span>
+</section>
+<div class="share-scroll">
+<table class="share-table">
+<thead><tr><th>{{ c.col_date }}</th><th>{{ c.col_kind }}</th><th class="num">{{ c.col_amt }}</th>{% if full %}<th class="num">{{ c.running }}</th>{% endif %}<th>{{ c.col_notes }}</th></tr></thead>
+<tbody>
+{% for row in rows %}
+<tr class="is-{{ row.kind }}">
+<td lang="en" dir="ltr">{{ row.day.strftime('%d/%m/%y') }}</td>
+<td class="kind">{{ c.plus_short if row.kind == 'plus' else c.minus_short }}</td>
+<td class="num amt" lang="en" dir="ltr">{{ '−' if row.kind == 'plus' else '+' }}{{ rs(row.amount_rs) }}</td>
+{% if full %}<td class="num" lang="en" dir="ltr">{{ shown(row.running) }}</td>{% endif %}
+<td class="note">{{ row.note or '' }}{% if row.has_voice %}<audio controls preload="none" src="{{ url_for('ledger_shared_voice', token=share.token, eid=row.id) }}" aria-label="{{ c.voice_note }}"></audio>{% endif %}</td>
+</tr>
+{% else %}
+<tr><td colspan="{{ 5 if full else 4 }}">{{ c.none_day }}</td></tr>
+{% endfor %}
+</tbody>
+<tfoot>
+<tr><th colspan="2">{{ c.day_in }}</th><td class="num amt is-plus" lang="en" dir="ltr">−{{ rs(sums.plus) }}</td><td colspan="{{ 2 if full else 1 }}"></td></tr>
+<tr><th colspan="2">{{ c.day_out }}</th><td class="num amt is-minus" lang="en" dir="ltr">+{{ rs(sums.minus) }}</td><td colspan="{{ 2 if full else 1 }}"></td></tr>
+</tfoot>
+</table>
+</div>
+<p class="hint">{{ c.share_note }} {{ c.share_until.format(d=until) }}</p>
+</section>
+{% endif %}
+{% endblock %}

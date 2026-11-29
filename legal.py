@@ -13,8 +13,8 @@ from flask import render_template
 log = logging.getLogger('rakhza')
 
 # Bump when the wording of any policy changes.
-UPDATED = date(2026, 11, 29)
-UPDATED_LABEL = {'en': '29 November 2026', 'ur': '29 نومبر 2026'}
+UPDATED = date(2026, 11, 30)
+UPDATED_LABEL = {'en': '30 November 2026', 'ur': '30 نومبر 2026'}
 
 PAGES = {
     # endpoint: (url, English title, Urdu title)

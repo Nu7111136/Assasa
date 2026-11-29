@@ -42,7 +42,7 @@ def verified(app):
 def test_off_until_configured(client, app):
     r = signup(client)
     assert r.location.endswith('/stock')  # no keys: signup goes straight in, as before
-    assert 'Verify your WhatsApp number' not in client.get('/dashboard').text
+    assert 'Confirm your WhatsApp number' not in client.get('/dashboard').text
     assert client.get('/whatsapp/webhook').status_code == 404
 
 
@@ -51,13 +51,13 @@ def test_signup_then_verify_by_whatsapp(client, on):
     assert r.location.endswith('/verify')
     link, code = code_on_page(client)
     assert link.startswith('https://wa.me/923110000000?text=RAKHZA%20')
-    assert 'Verify your WhatsApp number' in client.get('/dashboard').text
+    assert 'Confirm your WhatsApp number' in client.get('/dashboard').text
     assert client.get('/verify/state').get_json() == {'verified': False, 'wrong': ''}
     assert webhook(client, f'RAKHZA {code}').status_code == 200
     assert verified(on)
     assert client.get('/verify/state').get_json() == {'verified': True}
     dash = client.get('/dashboard').text
-    assert 'Verify your WhatsApp number' not in dash and 'Your WhatsApp number is verified.' in dash
+    assert 'Confirm your WhatsApp number' not in dash and 'badge-verified' in dash
     assert client.get('/verify').location.endswith('/dashboard')
 
 
@@ -103,7 +103,7 @@ def test_qr_for_computers(client, on):
     signup(client)
     html = client.get('/verify').text
     assert 'class="verify-qr"' in html and 'src="data:image/svg+xml' in html
-    assert 'Scan this with your phone camera' in html
+    assert 'Scan this code with your phone camera' in html
 
 
 def test_wrong_number_is_explained_on_the_page(client, on):

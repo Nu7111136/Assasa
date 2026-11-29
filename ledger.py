@@ -5,7 +5,8 @@ full date-wise view with running balance, and a WhatsApp export.
 """
 import logging
 import re
-from datetime import date
+import secrets
+from datetime import date, timedelta
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
@@ -20,6 +21,7 @@ NOTE_MAX = 80
 NAME_MAX = 40
 MAX_LEDGERS = 10
 WA_MAX = 3500  # keep the wa.me link well under what phones and WhatsApp accept
+SHARE_DAYS = 30  # how long a WhatsApp ledger link keeps working
 VOICE_MAX_SECS = 60
 VOICE_MAX_BYTES = 700_000  # 60 s of compressed speech is ~120-480 KB depending on the phone
 VOICE_REQUEST_MAX = VOICE_MAX_BYTES + 64_000
@@ -27,11 +29,11 @@ VOICE_REQUEST_MAX = VOICE_MAX_BYTES + 64_000
 LEDGER = {
     'en': dict(
         title='Ledgers', kicker='Money book', open='Open my ledgers',
-        open_help='One ledger per person or account. Debit (+) and Credit (−), with the balance kept for you.',
+        open_help='One ledger per person or account. Debit (−) and Credit (+), with the balance kept for you.',
         count='{n} of 10 ledgers', none_yet='No ledgers yet',
-        total='Balance', total_help='+ is receivable (they owe you). − is payable (you owe them).',
+        total='Balance', total_help='− is receivable (they owe you). + is payable (you owe them).',
         receivable='Receivable', payable='Payable', settled='Settled',
-        kind_help='I paid (+): you paid for them or gave them money or goods, so they owe you. I received (−): they paid for you or gave you money or goods, so you owe them.',
+        kind_help='I paid (−): you paid for them or gave them money or goods, so they owe you. I received (+): they paid for you or gave you money or goods, so you owe them.',
         choose='Ledger', go='Open', new='New ledger', new_name='Name', new_ph='e.g. Umair, Nouman, Shop cash',
         create='Create ledger', cancel='Cancel',
         voice_rec='🎤 Record voice note', voice_stop='■ Stop', voice_drop='Delete recording',
@@ -42,7 +44,7 @@ LEDGER = {
         created='Ledger created.', renamed='Name saved.', full_10='You already have 10 ledgers. Delete one to add another.',
         bad_name='Name is required (up to 40 letters) and must be different from your other ledgers.',
         add='New entry', date='Date', amount='Amount (Rs)', note='Details (optional)', col_note='Details',
-        note_ph='e.g. paid cash, goods taken', plus='+ I paid (Debit)', minus='− I received (Credit)',
+        note_ph='e.g. paid cash, goods taken', plus='− I paid (Debit)', minus='+ I received (Credit)',
         plus_short='Dr', minus_short='Cr', day_title='Entries on', pick_day='Show this date',
         today='Today', none_day='No entries on this date.', none='No entries yet. Add the first one above.',
         show='Show full ledger', back_day='Back to one date', full='Full ledger',
@@ -54,15 +56,18 @@ LEDGER = {
         wa_send_day='Send this date', wa_send_all='Send full ledger', wa_bad='WhatsApp number must be 03 and 9 more digits.',
         wa_head='Ledger', wa_more='… {n} earlier entries not shown', wa_from='From', rs='Rs',
         col_date='Date', col_kind='Dr/Cr', col_amt='Amount', col_notes='Notes',
+        wa_link='📋 Full table and voice notes', share_until='This link works until {d}.',
+        share_gone='This ledger link has expired or was removed. Ask the shop to send it again.',
+        share_note='Shared from Rakhza. Read only.',
         default_name='My ledger',
     ),
     'ur': dict(
         title='کھاتے', kicker='رقم کی کاپی', open='میرے کھاتے کھولیں',
-        open_help='ہر شخص یا حساب کا الگ کھاتہ۔ نام (+) اور جمع (−)، بقایا آپ کے پاس محفوظ۔',
+        open_help='ہر شخص یا حساب کا الگ کھاتہ۔ نام (−) اور جمع (+)، بقایا آپ کے پاس محفوظ۔',
         count='10 میں سے {n} کھاتے', none_yet='ابھی کوئی کھاتہ نہیں',
-        total='بقایا', total_help='+ قابلِ وصول ہے (آپ نے لینا ہے)۔ − واجب الادا ہے (آپ نے دینا ہے)۔',
+        total='بقایا', total_help='− قابلِ وصول ہے (آپ نے لینا ہے)۔ + واجب الادا ہے (آپ نے دینا ہے)۔',
         receivable='قابلِ وصول', payable='واجب الادا', settled='حساب برابر',
-        kind_help='میں نے ادا کیا (+): آپ نے ان کے لیے رقم دی یا مال دیا، وہ آپ کے مقروض ہیں۔ میں نے وصول کیا (−): انہوں نے آپ کے لیے رقم دی یا مال دیا، آپ ان کے مقروض ہیں۔',
+        kind_help='میں نے ادا کیا (−): آپ نے ان کے لیے رقم دی یا مال دیا، وہ آپ کے مقروض ہیں۔ میں نے وصول کیا (+): انہوں نے آپ کے لیے رقم دی یا مال دیا، آپ ان کے مقروض ہیں۔',
         choose='کھاتہ', go='کھولیں', new='نیا کھاتہ', new_name='نام', new_ph='مثلاً عمیر، نعمان، دکان کا کیش',
         create='کھاتہ بنائیں', cancel='منسوخ',
         voice_rec='🎤 وائس نوٹ ریکارڈ کریں', voice_stop='■ روکیں', voice_drop='ریکارڈنگ مٹائیں',
@@ -73,7 +78,7 @@ LEDGER = {
         created='کھاتہ بن گیا۔', renamed='نام محفوظ ہو گیا۔', full_10='آپ کے 10 کھاتے ہو چکے۔ نیا بنانے کے لیے ایک مٹائیں۔',
         bad_name='نام ضروری ہے (40 حروف تک) اور آپ کے دوسرے کھاتوں سے مختلف ہو۔',
         add='نیا اندراج', date='تاریخ', amount='رقم (روپے)', note='تفصیل (اختیاری)', col_note='تفصیل',
-        note_ph='مثلاً نقد دیے، مال لیا', plus='+ میں نے ادا کیا (نام)', minus='− میں نے وصول کیا (جمع)',
+        note_ph='مثلاً نقد دیے، مال لیا', plus='− میں نے ادا کیا (نام)', minus='+ میں نے وصول کیا (جمع)',
         plus_short='نام', minus_short='جمع', day_title='تاریخِ اندراج', pick_day='یہ تاریخ دکھائیں',
         today='آج', none_day='اس تاریخ کا کوئی اندراج نہیں۔', none='ابھی کوئی اندراج نہیں۔ اوپر پہلا اندراج کریں۔',
         show='پورا کھاتہ دکھائیں', back_day='ایک تاریخ پر واپس', full='پورا کھاتہ',
@@ -85,6 +90,9 @@ LEDGER = {
         wa_send_day='یہ تاریخ بھیجیں', wa_send_all='پورا کھاتہ بھیجیں', wa_bad='واٹس ایپ نمبر 03 سے شروع اور 11 ہندسوں کا ہو۔',
         wa_head='کھاتہ', wa_more='… {n} پرانے اندراج شامل نہیں', wa_from='از', rs='روپے',
         col_date='تاریخ', col_kind='نام/جمع', col_amt='رقم', col_notes='نوٹس',
+        wa_link='📋 پورا جدول اور وائس نوٹ', share_until='یہ لنک {d} تک چلے گا۔',
+        share_gone='یہ کھاتے کا لنک ختم ہو چکا ہے۔ دکان سے دوبارہ بھیجنے کو کہیں۔',
+        share_note='رکھزا سے بھیجا گیا۔ صرف دیکھنے کے لیے۔',
         default_name='میرا کھاتہ',
     ),
 }
@@ -97,6 +105,12 @@ def rs(value):
 def signed(value):
     value = int(value)
     return ('+' if value >= 0 else '−') + rs(abs(value))
+
+
+def shown(value):
+    """Stored totals are paid − received (positive = they owe you). On screen, 'I paid' is − and
+    'I received' is +, so the balance shown is the plain sum of what is listed: received − paid."""
+    return signed(-int(value))
 
 
 def parse_amount(value):
@@ -153,7 +167,7 @@ def wa_number(value):
     return None, None
 
 
-def register_ledger(app, db, Ledger, LedgerEntry, LedgerVoice, now):
+def register_ledger(app, db, Ledger, LedgerEntry, LedgerVoice, now, LedgerShare=None):
 
     def copy():
         return LEDGER[getattr(g, 'lang', 'en')]
@@ -259,17 +273,23 @@ def register_ledger(app, db, Ledger, LedgerEntry, LedgerVoice, now):
     def day_label(day):
         return day.strftime('%d %b %Y')
 
-    def table_row(row, c):
-        """One fixed-width row: date, Dr/Cr, amount, notes. Notes last so Urdu text cannot break the columns."""
+    def table_rows(row, c):
+        """A 25-character row (fits a phone without wrapping), with the details on their own line below.
+
+        Details go underneath so long or Urdu text can never push the columns out of line.
+        """
         kind = c['plus_short'] if row.kind == 'plus' else c['minus_short']
-        amount = ('+' if row.kind == 'plus' else '−') + rs(row.amount_rs)
-        note = ((row.note or '')[:24] + (' 🎤' if getattr(row, 'has_voice', False) else '')).strip()
-        return f"{row.day.strftime('%d/%m/%y')}  {kind:<5} {amount:>10}  {note}".rstrip()
+        amount = ('−' if row.kind == 'plus' else '+') + rs(row.amount_rs)
+        lines = [f"{row.day.strftime('%d/%m/%y')} {kind:<5} {amount:>10}"]
+        note = ((row.note or '') + (' 🎤' if getattr(row, 'has_voice', False) else '')).strip()
+        if note:
+            lines.append(f'  ↳ {note}')
+        return lines
 
     def balance_line(total, c):
-        return f'*{c["total"]}: {c["rs"]} {signed(total)} ({balance_word(total, c)})*'
+        return f'*{c["total"]}: {c["rs"]} {shown(total)} ({balance_word(total, c)})*'
 
-    def whatsapp_text(user, book, rows, day, c):
+    def whatsapp_text(user, book, rows, day, c, link=''):
         """WhatsApp message with the entries in a monospace table.
 
         Balance (+ receivable / − payable) is at the top and the bottom. If the message gets too long,
@@ -279,17 +299,19 @@ def register_ledger(app, db, Ledger, LedgerEntry, LedgerVoice, now):
         sums = day_sums(rows)
         head = [f'*{c["wa_head"]}: {book.name}*', f'{c["wa_from"]}: {user.name}',
                 f'{c["date"]}: {day_label(day)}' if day else c['full'], balance_line(total, c), '']
-        header = f"{c['col_date']:<8}  {c['col_kind']:<5} {c['col_amt']:>10}  {c['col_notes']}"
-        body = [table_row(r, c) for r in rows]
+        if link:
+            head[-1:] = [f'{c["wa_link"]}:', link, '']
+        header = [f"{c['col_date']:<8} {c['col_kind']:<5} {c['col_amt']:>10}", '─' * 25]
+        body = [table_rows(r, c) for r in rows]
         foot = [f'{c["day_in"]}: {c["rs"]} {rs(sums["plus"])}',
                 f'{c["day_out"]}: {c["rs"]} {rs(sums["minus"])}']
         if day:
-            foot.append(f'{c["day_net"]}: {c["rs"]} {signed(sums["net"])}')
+            foot.append(f'{c["day_net"]}: {c["rs"]} {shown(sums["net"])}')
         foot += [balance_line(total, c), '— Rakhza']
         dropped = 0
         while True:
             more = [c['wa_more'].format(n=dropped)] if dropped else []
-            table = ['```', header] + body + ['```', ''] if body else []
+            table = ['```'] + header + [line for lines in body for line in lines] + ['```', ''] if body else []
             text = '\n'.join(head + more + table + foot)
             if not body or len(quote(text)) <= WA_MAX:
                 return text
@@ -305,7 +327,7 @@ def register_ledger(app, db, Ledger, LedgerEntry, LedgerVoice, now):
     def ledger_copy():
         user = shop()
         n = Ledger.query.filter_by(user_id=user.id, active=True).count() if user else 0
-        return dict(led=copy(), ledger_n=n, ledger_signed=signed, ledger_rs=rs,
+        return dict(led=copy(), ledger_n=n, ledger_signed=shown, ledger_rs=rs,
                     ledger_word=lambda total: balance_word(total, copy()))
 
     @app.get('/ledger')
@@ -453,9 +475,72 @@ def register_ledger(app, db, Ledger, LedgerEntry, LedgerVoice, now):
             return redirect(back_to(book, day, full))
         session['ledger_wa'] = local
         rows = ordered(live(book)) if full else ordered(live(book).filter_by(day=day))
-        text = whatsapp_text(user, book, rows, day, c)
+        text = whatsapp_text(user, book, rows, day, c, share_link(user, book, day) if rows else '')
         log.info('ledger whatsapp scope=%s rows=%s ledger=%s user=%s', 'all' if full else 'day', len(rows), book.id, user.id)
         return redirect(f'https://wa.me/{intl}?text={quote(text)}')
+
+    def share_link(user, book, day):
+        """A private read-only link for this ledger (one date or all), valid SHARE_DAYS days.
+
+        An unexpired link for the same ledger and date is reused, so sending twice gives the same link.
+        """
+        if LedgerShare is None:
+            return ''
+        moment = now()
+        share = LedgerShare.query.filter(LedgerShare.ledger_id == book.id, LedgerShare.day == day,
+                                         LedgerShare.expires_at > moment + timedelta(days=7)).first()
+        if share is None:
+            share = LedgerShare(token=secrets.token_urlsafe(16), user_id=user.id, ledger_id=book.id, day=day,
+                                lang=getattr(g, 'lang', 'en'), created_at=moment,
+                                expires_at=moment + timedelta(days=SHARE_DAYS))
+            db.session.add(share)
+            db.session.commit()
+        path = url_for('ledger_shared', token=share.token)
+        base = (app.config.get('PUBLIC_BASE_URL') or '').strip().rstrip('/')
+        return base + path if base else url_for('ledger_shared', token=share.token, _external=True)
+
+    def open_share(token):
+        share = LedgerShare.query.filter_by(token=token).first() if LedgerShare is not None else None
+        if not share:
+            return None, None
+        expires = share.expires_at if share.expires_at.tzinfo else share.expires_at.replace(tzinfo=now().tzinfo)
+        book = db.session.get(Ledger, share.ledger_id)
+        if expires <= now() or not book or not book.active:
+            return None, None
+        return share, book
+
+    @app.get('/l/<token>')
+    def ledger_shared(token):
+        share, book = open_share(token)
+        c = LEDGER.get(share.lang if share else getattr(g, 'lang', 'en'), LEDGER['en'])
+        if not share:
+            return render_template('ledger_shared.html', heading=c['wa_head'], c=c, gone=True), 410
+        owner = db.session.get(app.extensions['rakhza_user_model'], share.user_id)
+        q = live(book) if share.day is None else live(book).filter_by(day=share.day)
+        rows = ordered(q)
+        if share.day is None:
+            group_full(rows)  # sets row.running
+        signed_total = sum(r.amount_rs if r.kind == 'plus' else -r.amount_rs for r in live(book))
+        until = share.expires_at.astimezone(PKT).strftime('%d %b %Y') if share.expires_at.tzinfo else share.expires_at.strftime('%d %b %Y')
+        return render_template('ledger_shared.html', heading=book.name, c=c, gone=False, share=share, book=book,
+                               owner=owner, rows=rows, full=share.day is None, sums=day_sums(rows),
+                               total=signed_total, word=balance_word(signed_total, c),
+                               day_text=day_label(share.day) if share.day else '', until=until, rs=rs, shown=shown)
+
+    @app.get('/l/<token>/voice/<int:eid>')
+    def ledger_shared_voice(token, eid):
+        share, book = open_share(token)
+        row = db.session.get(LedgerEntry, eid) if share else None
+        if (not row or row.ledger_id != book.id or not row.active
+                or (share.day is not None and row.day != share.day)):
+            abort(404)
+        voice = LedgerVoice.query.filter_by(entry_id=eid).first()
+        if not voice:
+            abort(404)
+        resp = make_response(voice.data)
+        resp.headers['Content-Type'] = voice.mime
+        resp.headers['Content-Disposition'] = 'inline'
+        return resp.make_conditional(request, accept_ranges=True, complete_length=len(voice.data))
 
     @app.get('/ledger/voice/<int:eid>')
     def ledger_voice(eid):

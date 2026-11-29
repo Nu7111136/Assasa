@@ -704,3 +704,64 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
   // Coming back from WhatsApp: check at once.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 })();
+
+(function profileMenu() {
+  const menu = document.querySelector('details.me-menu');
+  if (!menu) return;
+  document.addEventListener('click', (event) => { if (menu.open && !menu.contains(event.target)) menu.open = false; });
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') menu.open = false; });
+})();
+
+(function settingsPage() {
+  document.querySelectorAll('.set-card input.mpin').forEach((el) => digits6(el));
+  const phoneNew = document.querySelector('input[data-digits="11"]');
+  if (phoneNew) phoneNew.addEventListener('input', () => { phoneNew.value = phoneNew.value.replace(/\D/g, '').slice(0, 11); mark(phoneNew); });
+  document.querySelectorAll('form.acct-del[data-ask]').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+      if (!window.confirm(form.getAttribute('data-ask') || '')) event.preventDefault();
+    });
+  });
+})();
+
+// Profile picture: crop to a square and shrink to 320px JPEG in the browser, so uploads stay ~30 KB.
+// If anything here is unsupported, the original file is sent and the server checks it.
+(function profilePhoto() {
+  const input = document.querySelector('input.photo-input');
+  if (!input) return;
+  const preview = document.querySelector('.photo-preview');
+  const current = document.querySelector('.photo-now > :not(.photo-preview)');
+  let canAttach = false;
+  try { canAttach = typeof DataTransfer === 'function' && !!new DataTransfer().items; } catch (err) { canAttach = false; }
+  input.addEventListener('change', () => {
+    const file = input.files && input.files[0];
+    if (!file || !/^image\//.test(file.type)) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        if (!side) return;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 320;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, 320, 320);
+        ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 320, 320);
+        if (preview) {
+          preview.src = canvas.toDataURL('image/jpeg', 0.85);
+          preview.hidden = false;
+          if (current) current.hidden = true;
+        }
+        if (!canAttach || !canvas.toBlob) return;
+        canvas.toBlob((blob) => {
+          if (!blob) return;
+          const dt = new DataTransfer();
+          dt.items.add(new File([blob], 'photo.jpg', { type: 'image/jpeg' }));
+          input.files = dt.files;
+        }, 'image/jpeg', 0.85);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+})();

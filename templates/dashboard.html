@@ -6,7 +6,7 @@
 <p class="price">{{ t.price }}</p>
 {% endif %}
 {% include '_tester_buttons.html' %}
-<h1>{{ t.dashboard }}</h1><p class="lead">{{ t.welcome }}, {{ user.name }}.</p>
+<h1>{{ t.dashboard }}</h1><p class="lead dash-hello">{{ t.welcome }}, {{ user.name }}.{% if me_verified %} <span class="badge-verified">✓ {{ ptext.verified }}</span>{% endif %}</p>
 <div class="dash-plates">
 <a class="plate plate-red" href="{{ url_for('inventory') }}"><strong>{{ 'My Inventories' if lang=='en' else 'میری انوینٹری' }}</strong></a>
 <a class="plate plate-green" href="{{ url_for('ledger') }}"><strong>{{ 'My Ledgers' if lang=='en' else 'میرے کھاتے' }}</strong></a>
