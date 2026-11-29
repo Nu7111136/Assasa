@@ -55,7 +55,8 @@ def add_calendar_months(when, months=1, billing_day=None):
 
 
 def grant_month(user, at):
-    """One PKT calendar month. Stacks from paid_until when still active; else starts at `at`."""
+    """One PKT calendar month. Stacks from paid_until when still active; else starts at `at`,
+    or at the end of the free trial if the shop pays early, so trial days are never lost."""
     at = utc(at)
     active = user.paid_until and utc(user.paid_until) > at
     if active:
@@ -63,10 +64,16 @@ def grant_month(user, at):
         user.billing_day = anchor
         user.paid_until = add_calendar_months(user.paid_until, 1, anchor)
     else:
+        trial_end = utc(getattr(user, 'trial_ends_at', None))
+        if trial_end and trial_end > at:
+            at = trial_end
         anchor = pkt(at).day
         user.billing_day = anchor
         user.paid_until = add_calendar_months(at, 1, anchor)
     return user.paid_until
+
+
+REMIND_DAYS = 3  # show the 'pay now' reminder this many days before access ends
 
 
 def remaining_seconds(trial_ends_at, effective):
@@ -205,7 +212,21 @@ def register_billing(app, db, User, Payment, now, ReconNote=None, csrf=None):
                     jazzcash_checkout=jazzcash.configured(app.config),
                     jazzcash_rupees=max(1, jazzcash.amount_paisa(app.config) // 100),
                     payment_kind=payment_kind,
-                    paid_end=pkt_label(user.paid_until) if user else '')
+                    paid_end=pkt_label(user.paid_until) if user else '',
+                    pay_soon=pay_reminder(user))
+
+    def pay_reminder(user):
+        """{days, date, trial, pending} when access ends within REMIND_DAYS, else None."""
+        if not user or getattr(g, 'readonly', False) or request.endpoint in ('upgrade', 'jazzcash_wait'):
+            return None
+        end = utc(user.paid_until) if g.paid else utc(user.trial_ends_at)
+        left = (end - g.effective).total_seconds() if end else 0
+        if not 0 < left <= REMIND_DAYS * 86400:
+            return None
+        pending = db.session.scalar(db.select(Payment.id).where(Payment.user_id == user.id,
+                                                                Payment.status == 'pending').limit(1))
+        return dict(days=max(1, math.ceil(left / 86400)), date=end.astimezone(PKT).strftime('%d %b'),
+                    trial=not g.paid, pending=bool(pending))
 
     @app.post('/test-mode')
     def test_mode():

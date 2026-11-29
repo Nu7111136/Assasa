@@ -711,3 +711,10 @@ body:has(.stock-sheet) footer{max-width:720px}
 .share-table tr.is-plus .amt,.share-table tr.is-plus .kind,.share-table .amt.is-plus{color:var(--rx-crimson2);font-weight:700}
 .share-table tr.is-minus .amt,.share-table tr.is-minus .kind,.share-table .amt.is-minus{color:var(--rx-emerald);font-weight:700}
 .share-table .note audio{display:block;width:100%;min-width:200px;height:36px;margin-top:6px}
+
+/* Pay-now reminder, 3 days before access ends (ui-43) */
+.pay-soon{margin:0 0 14px;padding:12px 14px;border-radius:12px;background:#FFF6E0;border:1px solid rgba(176,122,0,.35);color:#5C3D00}
+.pay-soon p{margin:0 0 10px;font-size:14px;line-height:1.5}
+.pay-soon form{margin:0}
+.pay-soon-btn{display:block;width:100%;text-align:center;padding:12px;border-radius:10px;border:0;font-weight:700;font-size:15px;text-decoration:none;color:#fff!important;background:linear-gradient(145deg,var(--rx-crimson2),var(--rx-crimson) 50%,var(--rx-wine))}
+.pay-soon-btn.is-wait{background:#fff;color:#5C3D00!important;border:1px solid rgba(176,122,0,.35)}

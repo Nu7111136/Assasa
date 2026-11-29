@@ -1,6 +1,6 @@
 <!doctype html><html lang="{{ lang }}" dir="{{ 'rtl' if lang == 'ur' else 'ltr' }}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#4A0D1A"><meta name="robots" content="{{ 'index,follow' if legal_pages is defined and request.endpoint in legal_pages else 'noindex,nofollow' }}">
-<title>Rakhza · {{ heading if heading is defined else (t[mode] if mode is defined else t.dashboard) }}</title><link rel="manifest" href="/static/manifest.webmanifest"><link rel="icon" href="/static/icon-192.png"><link rel="apple-touch-icon" href="/static/icon-192.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap"><link rel="stylesheet" href="/static/style.css?v=ui-42"></head>
+<title>Rakhza · {{ heading if heading is defined else (t[mode] if mode is defined else t.dashboard) }}</title><link rel="manifest" href="/static/manifest.webmanifest"><link rel="icon" href="/static/icon-192.png"><link rel="apple-touch-icon" href="/static/icon-192.png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap"><link rel="stylesheet" href="/static/style.css?v=ui-43"></head>
 <body><header>
 <div class="header-start">{% if back_href %}<a class="back" id="back-btn" href="{{ back_href }}">{{ t.back }}</a>{% endif %}
 <a class="brand" href="/">Rakhza <span lang="ur">رکھزا</span></a></div>
@@ -13,6 +13,10 @@
 {% elif not readonly %}{{ trial_days }} {{ ('day left' if trial_days==1 else 'days left') if lang=='en' else 'دن باقی' }}{% endif %}</span>
 <a class="upgrade-button" href="{{ url_for('upgrade') }}">{{ 'Upgrade Now' if lang=='en' else 'ابھی اپ گریڈ کریں' }}</a></aside>
 
+{% if pay_soon %}<aside class="pay-soon" role="status"><p>{% if lang=='en' %}{{ 'Your free trial' if pay_soon.trial else 'Your month' }} ends in <strong>{{ pay_soon.days }} day{{ '' if pay_soon.days==1 else 's' }}</strong> ({{ pay_soon.date }}). {{ 'Pay now to keep using Rakhza. Your trial days are not lost.' if pay_soon.trial else 'Pay now; the new month starts after this one ends, so you lose nothing.' }}{% else %}{{ 'آپ کی مفت آزمائش' if pay_soon.trial else 'آپ کا مہینہ' }} <strong>{{ pay_soon.days }} دن</strong> میں ختم ہو رہا ہے ({{ pay_soon.date }})۔ {{ 'ابھی ادا کریں تاکہ رکھزا چلتا رہے۔ آزمائش کے دن ضائع نہیں ہوں گے۔' if pay_soon.trial else 'ابھی ادا کریں، نیا مہینہ اس مہینے کے بعد شروع ہوگا، کچھ ضائع نہیں ہوگا۔' }}{% endif %}</p>
+{% if pay_soon.pending %}<a class="pay-soon-btn is-wait" href="{{ url_for('upgrade') }}">{{ 'Payment is being checked' if lang=='en' else 'ادائیگی کی جانچ جاری ہے' }}</a>
+{% elif jazzcash_checkout %}<form method="post" action="{{ url_for('jazzcash_pay') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="pay-soon-btn">{{ 'Pay Rs %s with JazzCash'|format(jazzcash_rupees) if lang=='en' else 'JazzCash سے %s روپے ادا کریں'|format(jazzcash_rupees) }}</button></form>
+{% else %}<a class="pay-soon-btn" href="{{ url_for('upgrade') }}">{{ 'Pay Rs 299 now' if lang=='en' else 'ابھی 299 روپے ادا کریں' }}</a>{% endif %}</aside>{% endif %}
 {% if verify_banner %}<a class="verify-strip" href="{{ url_for('verify_phone') }}"><span>{{ vtext.banner }}</span><strong>{{ vtext.banner_go }}</strong></a>{% endif %}
 {% if is_admin %}<p class="admin-link"><a href="{{ url_for('admin_home') }}">{{ 'Rakhza office' if lang=='en' else 'رکھزا دفتر' }}</a></p>{% endif %}
 {% endif %}{% for category, message in get_flashed_messages(with_categories=True) %}<p class="flash {{ 'ok' if category=='ok' else 'error' }}" role="alert">{{ message }}</p>{% endfor %}{% block content %}{% endblock %}</main>
@@ -27,4 +31,4 @@
 <a href="{{ url_for('ledger') }}" class="{{ 'is-on' if request.endpoint=='ledger' }}">{{ led.title }}</a>
 </nav>
 {% endif %}
-<script src="/static/app.js?v=ui-42" defer></script></body></html>
+<script src="/static/app.js?v=ui-43" defer></script></body></html>

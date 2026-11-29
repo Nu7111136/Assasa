@@ -71,8 +71,10 @@ def test_payment_approval_permissions_and_repeated_review(client,app):
     assert client.post(f'/admin/payments/{pid}/approve',data={'csrf_token':csrf}).status_code==302
     with app.app_context():
         u=User.query.one();end=utc(u.paid_until)
-        assert u.billing_day in (pkt(before).day, pkt(now()).day)
-        assert now()+timedelta(days=27) < end < now()+timedelta(days=32)
+        # Paid during the 5-day trial: the month starts when the trial ends, so no trial day is lost.
+        trial_end = utc(u.trial_ends_at)
+        assert u.billing_day == pkt(trial_end).day
+        assert trial_end+timedelta(days=27) < end < trial_end+timedelta(days=32)
         assert Payment.query.one().status=='approved'
     paid_page=client.get('/dashboard').text
     assert client.post(f'/admin/payments/{pid}/approve',data={'csrf_token':csrf}).status_code==409
