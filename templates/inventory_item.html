@@ -61,7 +61,7 @@
 </ul>
 {% endif %}
 
-<form method="post" action="{{ url_for('stock_remove', iid=item.id) }}" class="stock-remove" onsubmit="return confirm(this.dataset.ask)" data-ask="{{ inv.remove }}">
+<form method="post" action="{{ url_for('stock_remove', iid=item.id) }}" class="stock-remove" data-ask="{{ inv.remove }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <button type="submit" class="btn-quiet">{{ inv.remove }}</button>
 </form>

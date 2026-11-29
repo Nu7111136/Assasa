@@ -629,6 +629,11 @@ def register_billing(app, db, User, Payment, now, ReconNote=None, csrf=None):
             if 'notebook_id' not in item_cols:
                 with db.engine.begin() as conn:
                     conn.execute(text('ALTER TABLE item ADD COLUMN notebook_id INTEGER'))
+        if inspector.has_table('ledger_entry'):
+            entry_cols = {c['name'] for c in inspector.get_columns('ledger_entry')}
+            if 'ledger_id' not in entry_cols:
+                with db.engine.begin() as conn:
+                    conn.execute(text('ALTER TABLE ledger_entry ADD COLUMN ledger_id INTEGER'))
         db.create_all()
         for user in User.query.filter(User.paid_until.isnot(None), User.billing_day.is_(None)):
             local = pkt(user.paid_until)

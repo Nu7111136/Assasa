@@ -37,6 +37,22 @@ services:
       timeout: 5s
       retries: 12
 
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    entrypoint: ["sh", "/backup.sh"]
+    env_file:
+      - .env.prod
+    environment:
+      BACKUP_KEEP_DAYS: "14"
+      BACKUP_AT_UTC: "22:00"
+    volumes:
+      - ./deploy/backup.sh:/backup.sh:ro
+      - ./backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+
   redis:
     image: redis:7-alpine
     restart: unless-stopped

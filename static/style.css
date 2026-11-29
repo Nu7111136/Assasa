@@ -583,3 +583,17 @@ body:has(.stock-sheet) footer{max-width:720px}
 .led-cta-total{margin-top:10px;padding:8px 10px;border-radius:12px;background:#E7F4EC;color:var(--rx-emerald)!important;font-weight:800}
 .led-cta-total.is-minus{background:#F9E5E5;color:var(--rx-crimson2)!important}
 @media (max-width:420px){.led-add-grid{grid-template-columns:1fr}.led-total-num{font-size:28px}}
+/* Named ledgers: switcher and management (ui-34) */
+.led-switch{margin:4px 0 6px}
+.led-count{font-weight:500;color:var(--muted);font-size:13px;margin-inline-start:6px}
+.led-select{display:block;width:100%;margin-top:6px;min-height:48px;padding:10px 12px;border-radius:14px;font:inherit;font-size:16px;font-weight:700;color:var(--rx-wine)}
+.led-name{margin-top:8px;overflow-wrap:anywhere}
+.led-sub{margin:-6px 0 10px;color:var(--muted);font-weight:600}
+.led-manage{margin:22px 0 4px;display:grid;gap:10px}
+.led-box{border:1px solid var(--rx-hair);border-radius:16px;background:var(--rx-paper);padding:12px 14px}
+.led-box summary{cursor:pointer;font-weight:700;color:var(--rx-wine)}
+.led-box form{margin-top:10px}
+.led-delete-book{background:#fff!important;color:var(--rx-crimson2)!important;border:1px solid rgba(154,31,48,.4);box-shadow:none}
+.led-total-word{display:block;font-size:15px;font-weight:800;color:var(--rx-emerald);margin:0 0 4px}
+.led-total.is-minus .led-total-word{color:var(--rx-crimson2)}
+.led-kind-help{margin-top:10px}

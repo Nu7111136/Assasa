@@ -17,6 +17,6 @@
 <span class="stock-cta-kicker">{{ led.kicker }}</span>
 <strong>{{ led.open }}</strong>
 <span>{{ led.open_help }}</span>
-<span class="led-cta-total{{ ' is-minus' if ledger_total < 0 }}">{{ led.total }}: {{ led.rs }} <bdi lang="en" dir="ltr">{{ ledger_signed(ledger_total) }}</bdi></span>
+<span class="led-cta-total">{{ led.count.format(n=ledger_n) if ledger_n else led.none_yet }}</span>
 </a>
 <form action="/logout" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-quiet">{{ t.logout }}</button></form>{% endblock %}

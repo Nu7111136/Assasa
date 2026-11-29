@@ -8,5 +8,5 @@ case "${1:-}" in
   *) echo "usage: $0 staging|production" >&2; exit 1 ;;
 esac
 # $svc is intentionally unquoted: it holds the web service and its sweep worker.
-docker compose --env-file .env.prod up -d --build db redis caddy $svc
+docker compose --env-file .env.prod up -d --build db redis caddy backup $svc
 docker compose --env-file .env.prod ps

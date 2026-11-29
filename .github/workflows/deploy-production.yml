@@ -42,6 +42,7 @@ jobs:
             --exclude '.env.staging' \
             --exclude '.env.prod' \
             --exclude 'instance/' \
+            --exclude 'backups/' \
             --exclude 'node_modules/' \
             --exclude '__pycache__/' \
             --exclude '.pytest_cache/' \

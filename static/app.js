@@ -114,7 +114,10 @@ function rakhzaSound(kind) {
       try { sessionStorage.setItem('rakhza-sound', 'add'); } catch (err) {}
     });
   });
-  document.querySelectorAll('form.led-del-form').forEach((form) => {
+  document.querySelectorAll('select[data-auto-submit]').forEach((select) => {
+    select.addEventListener('change', () => { if (select.form) select.form.submit(); });
+  });
+  document.querySelectorAll('form.led-del-form, form.stock-remove[data-ask]').forEach((form) => {
     form.addEventListener('submit', (event) => {
       const ask = form.getAttribute('data-ask') || '';
       if (ask && !window.confirm(ask)) event.preventDefault();

@@ -1,8 +1,9 @@
-"""Ledger: plus / minus entries by date, running total, WhatsApp export."""
+"""Ledgers: up to 10 named ledgers, each with its own plus / minus entries, dates and total."""
+import re
 from datetime import date, timedelta
 from urllib.parse import unquote
 
-from main import LedgerEntry, User, db, now
+from main import Ledger, LedgerEntry, User, db, now
 from ledger import PKT, parse_amount, wa_number
 from test_signup import app, client, signup, token  # noqa: F401  (fixtures)
 
@@ -15,18 +16,30 @@ def today():
     return now().astimezone(PKT).date()
 
 
-def add(client, kind='plus', amount='500', day=None, note=''):
-    data = dict(kind=kind, amount=amount, note=note, csrf_token=token(client, '/ledger'))
+def new_ledger(client, name):
+    r = client.post('/ledger/new', data=dict(name=name, csrf_token=token(client, '/ledger')))
+    if 'Ledger created.' not in client.get(r.location).text:  # reading the page also clears the flash
+        return None
+    return int(re.search(r'lg=(\d+)', r.location).group(1))
+
+
+def add(client, lg, kind='plus', amount='500', day=None, note=''):
+    data = dict(lg=lg, kind=kind, amount=amount, note=note, csrf_token=token(client, '/ledger'))
     if day is not None:
         data['day'] = day.isoformat() if isinstance(day, date) else day
     return client.post('/ledger/add', data=data)
 
 
+def page(client, lg, **args):
+    query = '&'.join(f'{k}={v}' for k, v in args.items())
+    return client.get(f'/ledger?lg={lg}' + ('&' + query if query else '')).text
+
+
 def test_ledger_needs_login_and_active_account(client, app):
     assert client.get('/ledger').status_code == 302
     signup(client)
-    page = client.get('/ledger')
-    assert page.status_code == 200 and 'Ledger' in page.text and money('+0') in page.text
+    first = client.get('/ledger')
+    assert first.status_code == 200 and 'Give your first ledger a name' in first.text
     with app.app_context():
         User.query.one().trial_ends_at = now() - timedelta(seconds=1)
         db.session.commit()
@@ -34,109 +47,201 @@ def test_ledger_needs_login_and_active_account(client, app):
     assert ended.status_code == 302 and ended.location.endswith('/upgrade')
 
 
-def test_plus_minus_and_total_kept(client, app):
+def test_each_named_ledger_has_its_own_entries_and_total(client):
     signup(client)
-    assert add(client, 'plus', '1,500', note='Ali paid').status_code == 302
-    add(client, 'minus', '400', note='Rent')
-    add(client, 'minus', '2000', note='Supplier')
-    page = client.get('/ledger').text
-    assert money('−900') in page  # 1500 - 400 - 2000
-    assert 'Ali paid' in page and 'Rent' in page
-    assert '+1,500' in page and '−2,400' in page  # day in / out
-    dash = client.get('/dashboard').text
-    assert 'Open my ledger' in dash and money('−900') in dash
-    with app.app_context():
-        assert LedgerEntry.query.count() == 3
+    umair = new_ledger(client, 'Umair')
+    nouman = new_ledger(client, 'Nouman')
+    assert umair and nouman and umair != nouman
+    add(client, umair, 'plus', '1,500', note='Umair paid')
+    add(client, umair, 'minus', '400', note='Umair took goods')
+    add(client, nouman, 'minus', '2000', note='Nouman loan')
+    u = page(client, umair)
+    assert '<h1 class="hero-title led-name">Umair</h1>' in u and '<title>Rakhza · Umair</title>' in u
+    assert money('+1,100') in u and 'Umair paid' in u and 'Nouman loan' not in u
+    n = page(client, nouman)
+    assert '<h1 class="hero-title led-name">Nouman</h1>' in n
+    assert money('−2,000') in n and 'Nouman loan' in n and 'Umair paid' not in n
+    # dropdown lists every ledger with its own total
+    assert f'<option value="{umair}">Umair · Rs +1,100</option>' in n
+    assert f'<option value="{nouman}" selected>Nouman · Rs −2,000</option>' in n
+    assert '2 of 10 ledgers' in n and 'data-auto-submit' in n
+    assert '2 of 10 ledgers' in client.get('/dashboard').text
 
 
 def test_entries_are_kept_per_date(client):
     signup(client)
+    lg = new_ledger(client, 'Makhdoom')
     t = today()
     y = t - timedelta(days=1)
-    add(client, 'plus', '100', day=y, note='yesterday-in')
-    add(client, 'plus', '700', day=t, note='today-in')
-    on_y = client.get(f'/ledger?day={y.isoformat()}').text
+    add(client, lg, 'plus', '100', day=y, note='yesterday-in')
+    add(client, lg, 'plus', '700', day=t, note='today-in')
+    on_y = page(client, lg, day=y.isoformat())
     assert 'yesterday-in' in on_y and 'today-in' not in on_y
-    on_t = client.get('/ledger').text
+    on_t = page(client, lg)
     assert 'today-in' in on_t and 'yesterday-in' not in on_t
-    assert money('+800') in on_t  # total is all dates
+    assert money('+800') in on_t  # total covers all dates of this ledger
 
 
 def test_full_ledger_is_date_wise_with_running_balance(client):
     signup(client)
+    lg = new_ledger(client, 'Umair')
     t = today()
-    add(client, 'plus', '300', day=t, note='third')
-    add(client, 'plus', '1000', day=t - timedelta(days=5), note='first')
-    add(client, 'minus', '200', day=t - timedelta(days=2), note='second')
-    full = client.get('/ledger?view=all').text
+    add(client, lg, 'plus', '300', day=t, note='third')
+    add(client, lg, 'plus', '1000', day=t - timedelta(days=5), note='first')
+    add(client, lg, 'minus', '200', day=t - timedelta(days=2), note='second')
+    full = page(client, lg, view='all')
     assert full.index('first') < full.index('second') < full.index('third')
     assert '+1,000' in full and '+800' in full and '+1,100' in full  # running balance
     assert full.rindex(money('+1,100')) > full.index('third')  # total at the end
-    assert 'Send full ledger' in full
+    assert 'Umair · Balance' in full and 'Send full ledger' in full and 'Receivable' in full
+
+
+def test_ten_ledgers_max_and_names_must_differ(client, app):
+    signup(client)
+    ids = [new_ledger(client, f'Person {i}') for i in range(10)]
+    assert all(ids)
+    assert new_ledger(client, 'Eleventh') is None
+    assert 'already have 10 ledgers' in client.get('/ledger').text
+    with app.app_context():
+        assert Ledger.query.filter_by(active=True).count() == 10
+    client.post(f'/ledger/{ids[0]}/delete', data={'csrf_token': token(client, '/ledger')})
+    assert new_ledger(client, 'person 5') is None  # same name, different case
+    assert new_ledger(client, '   ') is None
+    assert new_ledger(client, 'x' * 41) is None
+    assert new_ledger(client, 'Eleventh')
+
+
+def test_rename_and_delete_ledger(client, app):
+    signup(client)
+    a = new_ledger(client, 'Umair')
+    new_ledger(client, 'Nouman')
+    add(client, a, 'plus', '50')
+    client.post(f'/ledger/{a}/rename', data=dict(name='Umair Khan', csrf_token=token(client, '/ledger')))
+    assert '<h1 class="hero-title led-name">Umair Khan</h1>' in page(client, a)
+    client.post(f'/ledger/{a}/rename', data=dict(name='nouman', csrf_token=token(client, '/ledger')))
+    assert '<h1 class="hero-title led-name">Umair Khan</h1>' in page(client, a)  # name taken, unchanged
+    client.post(f'/ledger/{a}/delete', data={'csrf_token': token(client, '/ledger')})
+    assert 'Umair Khan' not in client.get(f'/ledger?lg={a}').text
+    with app.app_context():
+        assert LedgerEntry.query.filter_by(active=True).count() == 0
+    assert '<h1 class="hero-title led-name">Nouman</h1>' in client.get('/ledger').text
+    assert client.post('/ledger/add', data=dict(lg=a, kind='plus', amount='5',
+                                                 csrf_token=token(client, '/ledger'))).status_code == 404
 
 
 def test_bad_entries_rejected(client, app):
     signup(client)
+    lg = new_ledger(client, 'Umair')
     for amount in ('0', '-5', 'abc', '', '1.5', '9999999999'):
-        add(client, 'plus', amount)
-    add(client, 'other', '50')
-    add(client, 'plus', '50', day=today() + timedelta(days=1))
+        add(client, lg, 'plus', amount)
+    add(client, lg, 'other', '50')
+    add(client, lg, 'plus', '50', day=today() + timedelta(days=1))
     with app.app_context():
         assert LedgerEntry.query.count() == 0
     assert parse_amount('1,234') == 1234 and parse_amount('0') is None
 
 
-def test_remove_entry_changes_total_and_is_owner_only(client, app):
+def test_ledgers_are_private_to_each_shop(client, app):
     signup(client)
-    add(client, 'plus', '900')
-    add(client, 'plus', '100')
+    mine = new_ledger(client, 'Umair')
+    add(client, mine, 'plus', '900')
     with app.app_context():
-        first = LedgerEntry.query.order_by(LedgerEntry.id).first().id
-    r = client.post(f'/ledger/{first}/remove', data={'csrf_token': token(client, '/ledger')})
-    assert r.status_code == 302
-    assert money('+100') in client.get('/ledger').text
+        entry = LedgerEntry.query.one().id
     client.post('/logout', data={'csrf_token': token(client, '/dashboard')})
     signup(client, phone='03007654321')
-    with app.app_context():
-        other = LedgerEntry.query.filter_by(active=True).first().id
-    assert client.post(f'/ledger/{other}/remove', data={'csrf_token': token(client, '/ledger')}).status_code == 404
-    assert money('+0') in client.get('/ledger').text  # never sees another shop's entries
+    t = token(client, '/ledger')
+    other_view = client.get(f'/ledger?lg={mine}')
+    assert other_view.status_code == 200 and 'led-name">Umair' not in other_view.text and 'Rs +900' not in other_view.text
+    assert client.post('/ledger/add', data=dict(lg=mine, kind='plus', amount='5', csrf_token=t)).status_code == 404
+    assert client.post(f'/ledger/entry/{entry}/remove', data={'csrf_token': t}).status_code == 404
+    assert client.post(f'/ledger/{mine}/delete', data={'csrf_token': t}).status_code == 404
+    assert client.post(f'/ledger/{mine}/rename', data={'name': 'x', 'csrf_token': t}).status_code == 404
 
 
-def test_whatsapp_export_day_and_full(client):
+def test_remove_entry_changes_only_that_ledger_total(client):
     signup(client)
+    a = new_ledger(client, 'Umair')
+    b = new_ledger(client, 'Nouman')
+    add(client, a, 'plus', '900')
+    add(client, a, 'plus', '100')
+    add(client, b, 'plus', '40')
+    eid = int(re.search(r'/ledger/entry/(\d+)/remove', page(client, a)).group(1))
+    r = client.post(f'/ledger/entry/{eid}/remove', data={'csrf_token': token(client, '/ledger')})
+    assert r.status_code == 302 and f'lg={a}' in r.location
+    assert money('+100') in page(client, a) and money('+40') in page(client, b)
+
+
+def test_old_unnamed_entries_are_kept_in_a_default_ledger(client, app):
+    signup(client)
+    with app.app_context():
+        user = User.query.one()
+        db.session.add(LedgerEntry(user_id=user.id, ledger_id=None, day=today(), kind='plus',
+                                   amount_rs=250, note='before names', created_at=now(), active=True))
+        db.session.commit()
+    html = client.get('/ledger').text
+    assert '<h1 class="hero-title led-name">My ledger</h1>' in html and 'before names' in html
+
+
+def test_whatsapp_export_uses_ledger_name(client):
+    signup(client)
+    lg = new_ledger(client, 'Umair')
+    other = new_ledger(client, 'Nouman')
     t = today()
-    add(client, 'plus', '1200', day=t, note='Ali paid')
-    add(client, 'minus', '200', day=t - timedelta(days=1), note='Tea')
-    data = dict(phone='0300 1112223', scope='day', day=t.isoformat(), csrf_token=token(client, '/ledger'))
+    add(client, lg, 'plus', '1200', day=t, note='Ali paid')
+    add(client, lg, 'minus', '200', day=t - timedelta(days=1), note='Tea')
+    add(client, other, 'plus', '5', note='not-in-umair')
+    data = dict(lg=lg, phone='0300 1112223', scope='day', day=t.isoformat(), csrf_token=token(client, '/ledger'))
     r = client.post('/ledger/whatsapp', data=data)
     assert r.status_code == 302 and r.location.startswith('https://wa.me/923001112223?text=')
     text = unquote(r.location.split('text=', 1)[1])
-    assert 'Ali paid' in text and 'Tea' not in text
-    assert 'Day total: Rs +1,200' in text and 'Total: Rs +1,000' in text
-    assert 'value="03001112223"' in client.get('/ledger').text  # number remembered
+    assert text.startswith('*Ledger: Umair*') and 'From: Demo User' in text
+    assert 'Ali paid' in text and 'Tea' not in text and 'not-in-umair' not in text
+    assert 'Day net: Rs +1,200' in text
+    assert text.count('*Balance: Rs +1,000 (Receivable)*') == 2  # top and bottom
+    table = text.split('```')[1].strip().splitlines()
+    assert table[0].split() == ['Date', 'Dr/Cr', 'Amount', 'Notes']
+    assert table[1].split() == [t.strftime('%d/%m/%y'), 'Dr', '+1,200', 'Ali', 'paid']
+    assert 'value="03001112223"' in page(client, lg)  # number remembered
     data.update(scope='all', csrf_token=token(client, '/ledger'))
     text = unquote(client.post('/ledger/whatsapp', data=data).location.split('text=', 1)[1])
-    assert text.index('Tea') < text.index('Ali paid') and 'Total: Rs +1,000' in text
+    assert text.index('Tea') < text.index('Ali paid') and 'Balance: Rs +1,000 (Receivable)' in text
+    assert 'Cr          −200  Tea' in text and 'Credit (Cr): Rs 200' in text
 
 
 def test_whatsapp_bad_number_and_long_ledger(client):
     signup(client)
-    bad = client.post('/ledger/whatsapp', data=dict(phone='12345', scope='day', csrf_token=token(client, '/ledger')))
+    lg = new_ledger(client, 'Umair')
+    bad = client.post('/ledger/whatsapp', data=dict(lg=lg, phone='12345', scope='day', csrf_token=token(client, '/ledger')))
     assert bad.status_code == 302 and 'wa.me' not in bad.location
     assert 'WhatsApp number must be' in client.get(bad.location).text
     for i in range(150):
-        add(client, 'plus', '10', note=f'sale number {i:03d}')
-    r = client.post('/ledger/whatsapp', data=dict(phone='03001112223', scope='all', csrf_token=token(client, '/ledger')))
+        add(client, lg, 'plus', '10', note=f'sale number {i:03d}')
+    r = client.post('/ledger/whatsapp', data=dict(lg=lg, phone='03001112223', scope='all', csrf_token=token(client, '/ledger')))
     assert len(r.location) < 4200
     text = unquote(r.location.split('text=', 1)[1])
-    assert 'earlier entries not shown' in text and 'sale number 149' in text and 'Total: Rs +1,500' in text
+    assert 'earlier entries not shown' in text and 'sale number 149' in text and 'Balance: Rs +1,500 (Receivable)' in text
     assert wa_number('+923001112223') == ('03001112223', '923001112223')
 
 
 def test_urdu_ledger_and_tab(client):
     signup(client)
     client.get('/language/ur?page=ledger')
-    page = client.get('/ledger').text
-    assert 'کھاتہ' in page and 'dir="rtl"' in page and 'data-kb="ur"' in page
+    assert 'اپنے پہلے کھاتے کا نام' in client.get('/ledger').text
+    lg = new_ledger(client, 'عمیر')
+    html = page(client, lg)
+    assert 'عمیر' in html and 'dir="rtl"' in html and 'data-kb="ur"' in html
     assert 'href="/ledger"' in client.get('/stock').text
+
+
+def test_payable_balance_and_urdu_wording(client):
+    signup(client)
+    lg = new_ledger(client, 'Nouman')
+    add(client, lg, 'minus', '800', note='loan')
+    html = page(client, lg)
+    assert money('−800') in html and 'Payable' in html and '− Credit (Cr)' in html and '+ Debit (Dr)' in html
+    r = client.post('/ledger/whatsapp', data=dict(lg=lg, phone='03001112223', scope='all', csrf_token=token(client, '/ledger')))
+    assert 'Balance: Rs −800 (Payable)' in unquote(r.location.split('text=', 1)[1])
+    client.get('/language/ur?page=ledger')
+    ur = page(client, lg)
+    assert 'تاریخِ اندراج' in ur and 'اندراج بتاریخ' not in ur
+    assert 'واجب الادا' in ur and '+ نام (ڈیبٹ)' in ur and '− جمع (کریڈٹ)' in ur
