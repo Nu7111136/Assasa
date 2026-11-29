@@ -20,23 +20,24 @@
 </div>
 <h1 class="hero-title">{{ inv.title }}</h1>
 
-<nav class="nb-bar" aria-label="{{ inv.title }}">
-{% for nb in notebooks %}
-<span class="nb-chip-wrap{{ ' is-on' if nb.id==notebook.id }}{{ ' has-del' if notebooks|length > 1 }}">
-<a class="nb-chip{{ ' is-on' if nb.id==notebook.id }}" href="{{ url_for('inventory', nb=nb.id) }}">{% if nb.id==first_nb_id %}{{ trade_mark }} {% else %}{{ inv.site_mark }} {% endif %}{{ nb.label }}</a>
+<div class="nb-bar">
+<form method="get" action="{{ url_for('inventory') }}" class="nb-switch">
+<select name="nb" class="nb-select" data-auto-submit aria-label="{{ inv.title }}">
+{% for nb in notebooks %}<option value="{{ nb.id }}"{{ ' selected' if nb.id==notebook.id }}>{% if nb.id==first_nb_id %}{{ trade_mark }}{% else %}{{ inv.site_mark }}{% endif %} {{ nb.label }}</option>{% endfor %}
+</select>
+<noscript><button type="submit" class="nb-go">OK</button></noscript>
+</form>
 {% if notebooks|length > 1 %}
-<form method="post" action="{{ url_for('notebook_remove', nid=nb.id) }}" class="nb-del-form" data-ask="{{ inv.nb_ask }}">
+<form method="post" action="{{ url_for('notebook_remove', nid=notebook.id) }}" class="nb-del-form" data-ask="{{ inv.nb_ask }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<button type="submit" class="nb-del" aria-label="{{ inv.nb_remove }}">×</button>
+<button type="submit" class="nb-del" aria-label="{{ inv.nb_remove }}" title="{{ inv.nb_remove }}">×</button>
 </form>
 {% endif %}
-</span>
-{% endfor %}
 <form method="post" action="{{ url_for('notebook_new') }}" class="nb-new-form">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<button type="submit" class="nb-chip nb-new">+ {{ inv.nb_new }}</button>
+<button type="submit" class="nb-new">+ {{ inv.nb_new }}</button>
 </form>
-</nav>
+</div>
 
 <div class="stock-table-wrap">
 <table class="stock-table">

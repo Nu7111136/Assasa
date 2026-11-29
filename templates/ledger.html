@@ -15,6 +15,7 @@
 </form>
 
 {% else %}
+<div class="led-switch-row">
 <form method="get" action="{{ url_for('ledger') }}" class="led-switch">
 <label class="led-field">{{ led.choose }} <span class="led-count">{{ led.count.format(n=books|length) }}</span>
 <select name="lg" class="led-select" data-auto-submit>
@@ -24,14 +25,30 @@
 {% if full %}<input type="hidden" name="view" value="all">{% endif %}
 <noscript><button type="submit" class="btn-quiet">{{ led.go }}</button></noscript>
 </form>
+{% if room %}<button type="button" class="led-new-btn" data-open-dialog="led-new-dialog">+ {{ led.new }}</button>{% endif %}
+</div>
+{% if room %}
+<dialog id="led-new-dialog" class="led-dialog" aria-labelledby="led-new-title">
+<form method="post" action="{{ url_for('ledger_new') }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<h2 id="led-new-title">{{ led.new }}</h2>
+<label class="led-field">{{ led.new_name }}
+<input name="name" maxlength="40" required autocomplete="off" placeholder="{{ led.new_ph }}"{{ ur_input|safe }}>
+</label>
+<div class="led-dialog-actions">
+<button type="button" class="btn-quiet" data-close-dialog>{{ led.cancel }}</button>
+<button type="submit">{{ led.create }}</button>
+</div>
+</form>
+</dialog>
+{% endif %}
 
 <h1 class="hero-title led-name">{{ book.name }}</h1>
 {% if full %}<p class="led-sub">{{ led.full }}</p>{% endif %}
 
 <section class="led-total{{ ' is-minus' if total < 0 }}" aria-live="polite">
-<span class="led-total-label">{{ led.total }}</span>
+<span class="led-total-label">{{ ledger_word(total) }}</span>
 <strong class="led-total-num">{{ led.rs }} <bdi lang="en" dir="ltr">{{ ledger_signed(total) }}</bdi></strong>
-<span class="led-total-word">{{ ledger_word(total) }}</span>
 <span class="led-total-help">{{ led.total_help }}</span>
 </section>
 
@@ -101,9 +118,8 @@
 </section>
 {% endfor %}
 <section class="led-total led-total-end{{ ' is-minus' if total < 0 }}">
-<span class="led-total-label">{{ book.name }} · {{ led.total }}</span>
+<span class="led-total-label">{{ book.name }} · {{ ledger_word(total) }}</span>
 <strong class="led-total-num">{{ led.rs }} <bdi lang="en" dir="ltr">{{ ledger_signed(total) }}</bdi></strong>
-<span class="led-total-word">{{ ledger_word(total) }}</span>
 </section>
 {% else %}
 <p class="lead">{{ led.none }}</p>
@@ -125,20 +141,7 @@
 </form>
 
 <section class="led-manage">
-{% if room %}
-<details class="led-box">
-<summary>+ {{ led.new }}</summary>
-<form method="post" action="{{ url_for('ledger_new') }}">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<label class="led-field">{{ led.new_name }}
-<input name="name" maxlength="40" required autocomplete="off" placeholder="{{ led.new_ph }}"{{ ur_input|safe }}>
-</label>
-<button type="submit">{{ led.create }}</button>
-</form>
-</details>
-{% else %}
-<p class="hint">{{ led.full_10 }}</p>
-{% endif %}
+{% if not room %}<p class="hint">{{ led.full_10 }}</p>{% endif %}
 <details class="led-box">
 <summary>{{ led.rename }} / {{ led.delete }}</summary>
 <form method="post" action="{{ url_for('ledger_rename', lid=book.id) }}">

@@ -225,6 +225,8 @@ def create_app(config=None):
             'jazzcash_wait': 'upgrade',
             'ledger': 'dashboard',
         }.get(request.endpoint)
+        if not dest and request.endpoint in LEGAL_PAGES:
+            dest = 'dashboard' if session.get('user_id') else 'signup'
         return dict(t=g.t, lang=g.lang, back_href=url_for(dest) if dest else '')
 
     @app.after_request

@@ -114,6 +114,21 @@ function rakhzaSound(kind) {
       try { sessionStorage.setItem('rakhza-sound', 'add'); } catch (err) {}
     });
   });
+  document.querySelectorAll('[data-open-dialog]').forEach((opener) => {
+    const dialog = document.getElementById(opener.getAttribute('data-open-dialog'));
+    if (!dialog || typeof dialog.showModal !== 'function') return;
+    const kb = document.getElementById('ur-kb');
+    opener.addEventListener('click', () => {
+      // A modal dialog makes the rest of the page inert, so the Urdu keyboard must live inside it.
+      if (kb) dialog.appendChild(kb);
+      dialog.showModal();
+      const field = dialog.querySelector('input[name="name"]');
+      if (field) field.focus();
+    });
+    dialog.addEventListener('close', () => { if (kb) document.body.appendChild(kb); });
+    dialog.querySelectorAll('[data-close-dialog]').forEach((btn) => btn.addEventListener('click', () => dialog.close()));
+    dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+  });
   document.querySelectorAll('select[data-auto-submit]').forEach((select) => {
     select.addEventListener('change', () => { if (select.form) select.form.submit(); });
   });

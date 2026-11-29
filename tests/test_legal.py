@@ -85,3 +85,9 @@ def test_policies_match_the_product():
     vault = (ROOT / 'secrets' / 'rakhza.env.example').read_text(encoding='utf-8')
     for key in ('BUSINESS_OWNER', 'BUSINESS_ADDRESS', 'CONTACT_EMAIL', 'CONTACT_PHONE'):
         assert key + '=' in vault
+
+
+def test_policy_pages_have_a_back_button(client):
+    assert 'id="back-btn" href="/"' in client.get('/terms').text
+    signup(client)
+    assert 'id="back-btn" href="/dashboard"' in client.get('/contact').text

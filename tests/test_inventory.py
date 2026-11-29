@@ -177,7 +177,7 @@ def test_plumber_template_toast_and_three_notebooks(client, app):
     assert 'We put a few items in your inventory. Add and subtract them yourself.' in page
     assert 'Workshop' in page
     assert 'New inventory' in page
-    assert 'nb-chip' in page
+    assert 'nb-select' in page and 'data-auto-submit' in page and 'nb-chip' not in page
     assert 'PVC pipe' in page and 'Thread tape' in page and 'Elbow' in page and 'Tap' in page
     assert 'cell-unit' in page
     with app.app_context():

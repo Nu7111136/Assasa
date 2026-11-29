@@ -92,7 +92,7 @@ def test_full_ledger_is_date_wise_with_running_balance(client):
     assert full.index('first') < full.index('second') < full.index('third')
     assert '+1,000' in full and '+800' in full and '+1,100' in full  # running balance
     assert full.rindex(money('+1,100')) > full.index('third')  # total at the end
-    assert 'Umair · Balance' in full and 'Send full ledger' in full and 'Receivable' in full
+    assert 'Umair · Receivable' in full and 'Send full ledger' in full
 
 
 def test_ten_ledgers_max_and_names_must_differ(client, app):
@@ -237,10 +237,48 @@ def test_payable_balance_and_urdu_wording(client):
     lg = new_ledger(client, 'Nouman')
     add(client, lg, 'minus', '800', note='loan')
     html = page(client, lg)
-    assert money('−800') in html and 'Payable' in html and '− Credit (Cr)' in html and '+ Debit (Dr)' in html
+    assert money('−800') in html and 'Payable' in html and '− I received (Credit)' in html and '+ I paid (Debit)' in html
     r = client.post('/ledger/whatsapp', data=dict(lg=lg, phone='03001112223', scope='all', csrf_token=token(client, '/ledger')))
     assert 'Balance: Rs −800 (Payable)' in unquote(r.location.split('text=', 1)[1])
     client.get('/language/ur?page=ledger')
     ur = page(client, lg)
     assert 'تاریخِ اندراج' in ur and 'اندراج بتاریخ' not in ur
-    assert 'واجب الادا' in ur and '+ نام (ڈیبٹ)' in ur and '− جمع (کریڈٹ)' in ur
+    assert 'واجب الادا' in ur and '+ میں نے ادا کیا (نام)' in ur and '− میں نے وصول کیا (جمع)' in ur
+
+
+def test_new_ledger_opens_in_a_dialog_next_to_the_dropdown(client):
+    signup(client)
+    first = new_ledger(client, 'Umair')
+    html = page(client, first)
+    row = html.split('class="led-switch-row"', 1)[1].split('</div>', 1)[0]
+    assert 'led-select' in row and 'data-open-dialog="led-new-dialog"' in row
+    assert '<dialog id="led-new-dialog"' in html and 'action="/ledger/new"' in html
+    r = client.post('/ledger/new', data=dict(name='Nouman', csrf_token=token(client, '/ledger')))
+    fresh = client.get(r.location).text
+    assert '<h1 class="hero-title led-name">Nouman</h1>' in fresh and 'No entries yet' in fresh
+
+
+def test_balance_heading_is_receivable_payable_or_settled(client):
+    signup(client)
+    lg = new_ledger(client, 'Umair')
+    label = lambda: re.search(r'class="led-total-label">([^<]+)<', page(client, lg)).group(1)
+    assert label() == 'Settled'
+    add(client, lg, 'plus', '500')
+    assert label() == 'Receivable'
+    add(client, lg, 'minus', '1300')
+    assert label() == 'Payable'
+    client.get('/language/ur?page=ledger')
+    assert label() == 'واجب الادا'
+
+
+def test_umair_scenario(client):
+    """I paid 2000 for Umair, he paid 5000 for me, I gave him 6000: he owes me 3000."""
+    signup(client)
+    lg = new_ledger(client, 'Umair')
+    label = lambda: re.search(r'class="led-total-label">([^<]+)<', page(client, lg)).group(1)
+    add(client, lg, 'plus', '2000', note='Restaurant, I paid')
+    assert money('+2,000') in page(client, lg) and label() == 'Receivable'
+    add(client, lg, 'minus', '5000', note='Online products, he paid')
+    assert money('−3,000') in page(client, lg) and label() == 'Payable'
+    add(client, lg, 'plus', '6000', note='I gave back')
+    assert money('+3,000') in page(client, lg) and label() == 'Receivable'
