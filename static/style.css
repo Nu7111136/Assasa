@@ -673,4 +673,7 @@ body:has(.stock-sheet) footer{max-width:720px}
 .verify-qr img{display:block;margin:0 auto 8px;background:#fff;border-radius:12px;border:1px solid var(--rx-hair);padding:6px;image-rendering:pixelated}
 .verify-qr figcaption{font-size:14px;color:var(--muted)}
 @media (hover:hover) and (pointer:fine){.verify-qr{display:block}}
+.verify-biz{display:block;text-align:center;margin:10px 0 0;font-weight:600;color:var(--rx-emerald2)}
+.verify-biz[hidden],.verify-wrong[hidden]{display:none}
+.verify-wrong{margin:12px 0 4px;padding:10px 12px;border-radius:10px;background:#FDECEC;border:1px solid rgba(160,40,40,.3);color:#8A1F1F;font-weight:600}
 .verify .hero-title{background:none;-webkit-background-clip:unset;background-clip:unset;-webkit-text-fill-color:var(--rx-wine);color:var(--rx-wine)}

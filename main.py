@@ -102,6 +102,7 @@ class User(db.Model):
     trade = db.Column(db.String(16))
     phone_verified_at = db.Column(db.DateTime(timezone=True))  # set when the shop's WhatsApp message arrives
     verify_code = db.Column(db.String(8), index=True)
+    verify_wrong_from = db.Column(db.String(16))  # masked number a code last came from, if not the shop's own
 
 
 class Notebook(db.Model):

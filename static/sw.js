@@ -1,6 +1,6 @@
 // Only public static assets are cached. Never cache forms, sessions, CNIC or dashboard.
-const CACHE = 'rakhza-shell-ui-40';
-const ASSETS = ['/static/style.css?v=ui-40','/static/app.js?v=ui-40','/static/icon-192.png','/static/icon-512.png','/static/offline.html'];
+const CACHE = 'rakhza-shell-ui-41';
+const ASSETS = ['/static/style.css?v=ui-41','/static/app.js?v=ui-41','/static/icon-192.png','/static/icon-512.png','/static/offline.html'];
 self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS))); self.skipWaiting(); });
 self.addEventListener('activate', event => { event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => (k.startsWith('rakhza-shell-') || k.startsWith('asasa-shell-')) && k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', event => {

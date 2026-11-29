@@ -615,7 +615,7 @@ def register_billing(app, db, User, Payment, now, ReconNote=None, csrf=None):
                 if 'billing_day' not in cols:
                     column_type = User.__table__.c.billing_day.type.compile(dialect=db.engine.dialect)
                     conn.execute(text(f'ALTER TABLE "user" ADD COLUMN billing_day {column_type}'))
-                for name in ('phone_verified_at', 'verify_code'):
+                for name in ('phone_verified_at', 'verify_code', 'verify_wrong_from'):
                     if name not in cols:
                         column_type = User.__table__.c[name].type.compile(dialect=db.engine.dialect)
                         conn.execute(text(f'ALTER TABLE "user" ADD COLUMN {name} {column_type}'))

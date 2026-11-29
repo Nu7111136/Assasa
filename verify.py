@@ -36,6 +36,10 @@ TEXT = {
         button='Verify on WhatsApp', waiting='Waiting for your message…',
         wrong_phone='Send it from the same number you signed up with: {phone}.',
         qr='On a computer? Scan this with your phone camera, then tap Send in WhatsApp.',
+        wrong_from='We got your message from {got}, but this account is {mine}. Send it from the WhatsApp on '
+                   '{mine}. Two WhatsApps on one phone? Open the one on {mine}, find the chat with Rakhza and '
+                   'send the code shown above.',
+        business='Using WhatsApp Business? Open it there',
         skip='Skip for now', done='Your WhatsApp number is verified.', already='Your number is already verified.',
         reply='Rakhza: your number is verified ✅. You can go back to the app.',
     ),
@@ -48,6 +52,9 @@ TEXT = {
         button='واٹس ایپ پر تصدیق کریں', waiting='آپ کے پیغام کا انتظار ہے…',
         wrong_phone='اسی نمبر سے بھیجیں جس سے اکاؤنٹ بنایا تھا: {phone}۔',
         qr='کمپیوٹر پر ہیں؟ فون کے کیمرے سے یہ کوڈ اسکین کریں، پھر واٹس ایپ میں بھیجیں دبائیں۔',
+        wrong_from='آپ کا پیغام {got} سے آیا، لیکن یہ اکاؤنٹ {mine} کا ہے۔ {mine} والے واٹس ایپ سے بھیجیں۔ '
+                   'ایک فون پر دو واٹس ایپ ہیں؟ {mine} والا کھولیں، رکھزا کی چیٹ میں اوپر والا کوڈ بھیجیں۔',
+        business='واٹس ایپ بزنس استعمال کرتے ہیں؟ وہاں کھولیں',
         skip='ابھی نہیں', done='آپ کا واٹس ایپ نمبر تصدیق ہو گیا۔', already='آپ کا نمبر پہلے سے تصدیق شدہ ہے۔',
         reply='Rakhza: آپ کا نمبر تصدیق ہو گیا ✅۔ اب ایپ پر واپس جائیں۔',
     ),
@@ -58,6 +65,11 @@ def local_phone(wa_id):
     """Meta sends '923001234567'; accounts store '03001234567'."""
     digits = re.sub(r'\D', '', wa_id or '')
     return '0' + digits[2:] if digits.startswith('92') and len(digits) == 12 else None
+
+
+def masked(phone):
+    """'03001234567' -> '0300•••4567' so the page can say which number a code came from."""
+    return f'{phone[:4]}•••{phone[-4:]}' if phone and len(phone) >= 8 else '•••'
 
 
 def signature_ok(secret, body, header):
@@ -132,8 +144,12 @@ def register_verify(app, db, User, now, csrf=None):
         message = f'RAKHZA {code_for(user)}'
         link = f"https://wa.me/{cfg['WHATSAPP_VERIFY_NUMBER']}?text={quote(message)}"
         qr = segno.make(link, error='m').svg_data_uri(scale=5, border=2)  # data: URI, allowed by img-src
+        # Android only (app.js reveals it): opens WhatsApp Business instead of the default WhatsApp.
+        business = (f"intent://send/?phone={cfg['WHATSAPP_VERIFY_NUMBER']}&text={quote(message)}"
+                    '#Intent;scheme=whatsapp;package=com.whatsapp.w4b;end')
+        wrong = c['wrong_from'].format(got=user.verify_wrong_from, mine=user.phone) if user.verify_wrong_from else ''
         return render_template('verify.html', heading=c['title'], v=c, link=link, message=message, phone=user.phone,
-                               qr=qr)
+                               qr=qr, business=business, wrong=wrong)
 
     @app.get('/verify/state')
     def verify_state():
@@ -142,7 +158,10 @@ def register_verify(app, db, User, now, csrf=None):
             return jsonify(verified=False), 401
         if user.phone_verified_at:
             flash(copy()['done'], 'ok')
-        return jsonify(verified=bool(user.phone_verified_at))
+        if user.phone_verified_at:
+            return jsonify(verified=True)
+        wrong = copy()['wrong_from'].format(got=user.verify_wrong_from, mine=user.phone) if user.verify_wrong_from else ''
+        return jsonify(verified=False, wrong=wrong)
 
     @app.get('/whatsapp/webhook')
     def whatsapp_webhook_check():
@@ -178,10 +197,14 @@ def register_verify(app, db, User, now, csrf=None):
             if user.phone != phone:
                 # Right code, wrong phone: someone forwarded it. The account stays unverified.
                 log.info('whatsapp verify phone mismatch user=%s', user.id)
+                if not user.phone_verified_at:
+                    user.verify_wrong_from = masked(phone)
+                    db.session.commit()
                 continue
             if not user.phone_verified_at:
                 user.phone_verified_at = now()
                 user.verify_code = None
+                user.verify_wrong_from = None
                 db.session.commit()
                 log.info('whatsapp verify ok user=%s', user.id)
                 reply(sender, TEXT['en']['reply'])

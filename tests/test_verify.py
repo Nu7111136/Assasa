@@ -52,7 +52,7 @@ def test_signup_then_verify_by_whatsapp(client, on):
     link, code = code_on_page(client)
     assert link.startswith('https://wa.me/923110000000?text=RAKHZA%20')
     assert 'Verify your WhatsApp number' in client.get('/dashboard').text
-    assert client.get('/verify/state').get_json() == {'verified': False}
+    assert client.get('/verify/state').get_json() == {'verified': False, 'wrong': ''}
     assert webhook(client, f'RAKHZA {code}').status_code == 200
     assert verified(on)
     assert client.get('/verify/state').get_json() == {'verified': True}
@@ -104,3 +104,17 @@ def test_qr_for_computers(client, on):
     html = client.get('/verify').text
     assert 'class="verify-qr"' in html and 'src="data:image/svg+xml' in html
     assert 'Scan this with your phone camera' in html
+
+
+def test_wrong_number_is_explained_on_the_page(client, on):
+    signup(client)
+    _, code = code_on_page(client)
+    webhook(client, f'RAKHZA {code}', sender='923339998877')  # second WhatsApp on the same phone
+    state = client.get('/verify/state').get_json()
+    assert state['verified'] is False and '0333•••8877' in state['wrong'] and '03001234567' in state['wrong']
+    assert '0333•••8877' in client.get('/verify').text
+    assert 'package=com.whatsapp.w4b' in client.get('/verify').text  # WhatsApp Business link (Android)
+    webhook(client, f'RAKHZA {code}')  # now from the right number
+    assert verified(on)
+    with on.app_context():
+        assert User.query.one().verify_wrong_from is None

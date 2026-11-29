@@ -8,9 +8,11 @@
 <li>{{ v.step3 }}</li>
 </ol>
 <a class="button-link verify-wa" href="{{ link }}" target="_blank" rel="noopener">{{ v.button }}</a>
+<a class="verify-biz" href="{{ business }}" hidden data-android-only>{{ v.business }}</a>
 <figure class="verify-qr"><img src="{{ qr }}" alt="" width="185" height="185"><figcaption>{{ v.qr }}</figcaption></figure>
 <p class="verify-msg" lang="en" dir="ltr"><code>{{ message }}</code></p>
 <p class="verify-wait" role="status"><span class="jc-spinner verify-spin" aria-hidden="true"></span>{{ v.waiting }}</p>
+<p class="verify-wrong" role="alert"{% if not wrong %} hidden{% endif %}>{{ wrong }}</p>
 <p class="hint">{{ v.wrong_phone.format(phone=phone) }}</p>
 <a class="button-link btn-quiet" href="{{ url_for('inventory') }}">{{ v.skip }}</a>
 </section>

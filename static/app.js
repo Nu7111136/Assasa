@@ -686,11 +686,17 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
   if (!box) return;
   const url = box.getAttribute('data-verify-state');
   const done = box.getAttribute('data-verify-done');
+  if (/Android/i.test(navigator.userAgent)) box.querySelectorAll('[data-android-only]').forEach((el) => { el.hidden = false; });
   const started = Date.now();
   async function check() {
     try {
       const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
-      if (r.ok && (await r.json()).verified) { window.location.assign(done); return; }
+      if (r.ok) {
+        const state = await r.json();
+        if (state.verified) { window.location.assign(done); return; }
+        const wrong = box.querySelector('.verify-wrong');
+        if (wrong && state.wrong) { wrong.textContent = state.wrong; wrong.hidden = false; }
+      }
     } catch (err) { /* offline for a moment; try again */ }
     if (Date.now() - started < 15 * 60 * 1000) setTimeout(check, document.hidden ? 6000 : 3000);
   }
