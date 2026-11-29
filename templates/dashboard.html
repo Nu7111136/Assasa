@@ -8,17 +8,7 @@
 {% include '_tester_buttons.html' %}
 <h1>{{ t.dashboard }}</h1><p class="lead">{{ t.welcome }}, {{ user.name }}.</p>
 <div class="dash-plates">
-<a class="stock-cta plate plate-red" href="{{ url_for('inventory') }}">
-<span class="stock-cta-kicker">{{ inv.notebook }}</span>
-<strong>{{ inv.open }}</strong>
-<span class="plate-help">{{ inv.open_help }}</span>
-{% if stock_low_n %}<span class="stock-cta-low plate-tag">{{ stock_low_n }} · {{ inv.low }}</span>{% endif %}
-</a>
-<a class="stock-cta led-cta plate plate-green" href="{{ url_for('ledger') }}">
-<span class="stock-cta-kicker">{{ led.kicker }}</span>
-<strong>{{ led.open }}</strong>
-<span class="plate-help">{{ led.open_help }}</span>
-<span class="led-cta-total plate-tag">{{ led.count.format(n=ledger_n) if ledger_n else led.none_yet }}</span>
-</a>
+<a class="plate plate-red" href="{{ url_for('inventory') }}"><strong>{{ 'My Inventories' if lang=='en' else 'میری انوینٹری' }}</strong></a>
+<a class="plate plate-green" href="{{ url_for('ledger') }}"><strong>{{ 'My Ledgers' if lang=='en' else 'میرے کھاتے' }}</strong></a>
 </div>
 <form action="/logout" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-quiet">{{ t.logout }}</button></form>{% endblock %}

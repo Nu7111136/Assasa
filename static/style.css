@@ -624,3 +624,7 @@ body:has(.stock-sheet) footer{max-width:720px}
 .plate:focus-visible{outline:3px solid var(--rx-champ2);outline-offset:3px}
 @media (max-width:360px){.plate{padding:16px 11px 18px}.plate strong{font-size:17px}.plate .plate-help{font-size:12px}}
 @media (prefers-reduced-motion:reduce){.plate{transition:none}}
+/* Plates: plain rectangles with just the title (ui-36) */
+.plate{border-radius:4px;min-height:92px;padding:16px 12px;align-items:center;justify-content:center;text-align:center}
+.plate::after{top:7px;left:7px;right:7px}
+.plate strong{font-size:18px;margin:0}

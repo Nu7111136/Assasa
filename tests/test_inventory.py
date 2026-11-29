@@ -36,8 +36,8 @@ def test_stock_login_and_expired_redirect(client, app):
 def test_trade_add_in_out_low_used_remove(client, app):
     signup(client)
     dash = client.get('/dashboard').text
-    assert 'Open my stock' in dash
-    assert 'Like your notebook' in dash
+    assert 'My Inventories' in dash and 'My Ledgers' in dash
+    assert 'Like your notebook' not in dash  # titles only
     assert dash.find('class="trial paid-top"') < dash.find('<h1>Your dashboard</h1>')
     assert dash.find('Days left in your trial') < dash.find('Welcome')
     assert pick_trade(client).status_code == 302

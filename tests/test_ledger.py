@@ -65,7 +65,6 @@ def test_each_named_ledger_has_its_own_entries_and_total(client):
     assert f'<option value="{umair}">Umair · Rs +1,100</option>' in n
     assert f'<option value="{nouman}" selected>Nouman · Rs −2,000</option>' in n
     assert '2 of 10 ledgers' in n and 'data-auto-submit' in n
-    assert '2 of 10 ledgers' in client.get('/dashboard').text
 
 
 def test_entries_are_kept_per_date(client):
