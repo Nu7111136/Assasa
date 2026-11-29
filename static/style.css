@@ -597,3 +597,30 @@ body:has(.stock-sheet) footer{max-width:720px}
 .led-total-word{display:block;font-size:15px;font-weight:800;color:var(--rx-emerald);margin:0 0 4px}
 .led-total.is-minus .led-total-word{color:var(--rx-crimson2)}
 .led-kind-help{margin-top:10px}
+/* Dashboard: stock and ledgers side by side as metal plates (ui-35) */
+.dash-plates{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 24px;align-items:stretch}
+.plate{position:relative;display:flex;flex-direction:column;margin:0;padding:18px 14px 20px;border-radius:16px;overflow:hidden;isolation:isolate;
+  text-decoration:none;color:#fff;border:1px solid rgba(0,0,0,.35);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.35),
+    0 4px 0 var(--plate-edge),0 6px 0 rgba(0,0,0,.18),0 14px 22px -8px rgba(0,0,0,.45);
+  transition:transform .15s ease,box-shadow .15s ease}
+/* brushed-metal grain and a soft top sheen */
+.plate::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 1px,rgba(0,0,0,.04) 1px 3px),
+    linear-gradient(180deg,rgba(255,255,255,.34) 0%,rgba(255,255,255,.08) 38%,rgba(0,0,0,0) 55%,rgba(0,0,0,.28) 100%)}
+/* screws in the top corners */
+.plate::after{content:"";position:absolute;top:9px;left:9px;right:9px;height:7px;pointer-events:none;
+  background:radial-gradient(circle at 3.5px 3.5px,rgba(255,255,255,.75) 0 1px,rgba(0,0,0,.45) 1.6px 3.5px,transparent 3.6px) left/7px 7px no-repeat,
+    radial-gradient(circle at 3.5px 3.5px,rgba(255,255,255,.75) 0 1px,rgba(0,0,0,.45) 1.6px 3.5px,transparent 3.6px) right/7px 7px no-repeat}
+.plate:hover{transform:translateY(-2px)}
+.plate:active{transform:translateY(3px);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 1px 0 var(--plate-edge),0 4px 10px -4px rgba(0,0,0,.4)}
+.plate-red{--plate-edge:#4a0a12;background:linear-gradient(160deg,#d24a55 0%,#a8202f 32%,#7d1220 62%,#5e0c17 100%)}
+.plate-green{--plate-edge:#0f3a26;background:linear-gradient(160deg,#4fb487 0%,#2b8a5f 32%,#1f6b49 62%,#154f35 100%)}
+.plate .stock-cta-kicker{color:rgba(255,255,255,.78);margin-top:6px;font-size:11px}
+.plate strong{color:#fff;font-size:19px;line-height:1.2;text-shadow:0 1px 0 rgba(0,0,0,.35)}
+.plate .plate-help{color:rgba(255,255,255,.86);font-size:13px;line-height:1.4;flex:1}
+.plate .plate-tag{margin-top:12px;padding:6px 9px;border-radius:10px;font-size:12px;font-weight:800;
+  background:rgba(0,0,0,.22)!important;color:#fff!important;box-shadow:inset 0 1px 2px rgba(0,0,0,.35),0 1px 0 rgba(255,255,255,.2)}
+.plate:focus-visible{outline:3px solid var(--rx-champ2);outline-offset:3px}
+@media (max-width:360px){.plate{padding:16px 11px 18px}.plate strong{font-size:17px}.plate .plate-help{font-size:12px}}
+@media (prefers-reduced-motion:reduce){.plate{transition:none}}
